@@ -84,9 +84,22 @@ class VisualItem {
     this.isMissing = false,
     this.cubeGrid,
   });
+  int get _visualRotation {
+    switch (shape) {
+      case ShapeType.circle:
+        return 0;
+      case ShapeType.square:
+      case ShapeType.hexagon:
+        return rotationSteps % 2;
+      case ShapeType.diamond:
+        return rotationSteps % 4;
+      default:
+        return rotationSteps % 8;
+    }
+  }
 
   String get signature =>
-      '${shape?.index}-${color.value}-$rotationSteps-$filled-$count-$text-${cubeGrid?.toString()}';
+      '${shape?.index}-${color.value}-$_visualRotation-$filled-$count-$text-${cubeGrid?.toString()}';
 }
 
 class BilsemQuestion {
