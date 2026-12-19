@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'engine/question_engine.dart';
 import 'models/bilsem_models.dart';
+import 'screens/avatar_shop_screen.dart';
 import 'screens/lesson_screen.dart';
+import 'screens/mining_game_screen.dart';
 import 'screens/quiz_screen.dart';
 import 'screens/solution_screen.dart';
 
@@ -53,6 +55,9 @@ class _MainShellState extends State<MainShell> {
   int _totalSeconds = 0;
   bool _soundEnabled = true;
 
+  String _selectedAvatar = 'mascot';
+  Set<String> _unlockedAvatars = {'mascot'};
+
   final Map<String, Set<int>> _solvedMap = {};
   final Map<String, int> _catCorrect = {};
   final Map<String, int> _catTotal = {};
@@ -75,6 +80,8 @@ class _MainShellState extends State<MainShell> {
       _totalAnswered = p.getInt('totalAnswered') ?? 0;
       _totalSeconds = p.getInt('totalSeconds') ?? 0;
       _soundEnabled = p.getBool('soundEnabled') ?? true;
+      _selectedAvatar = p.getString('selectedAvatar') ?? 'mascot';
+      _unlockedAvatars = (p.getStringList('unlockedAvatars') ?? ['mascot']).toSet();
 
       final solvedStr = p.getString('solvedMap');
       if (solvedStr != null) {
@@ -113,6 +120,8 @@ class _MainShellState extends State<MainShell> {
     await p.setInt('totalAnswered', _totalAnswered);
     await p.setInt('totalSeconds', _totalSeconds);
     await p.setBool('soundEnabled', _soundEnabled);
+    await p.setString('selectedAvatar', _selectedAvatar);
+    await p.setStringList('unlockedAvatars', _unlockedAvatars.toList());
 
     final sEnc = _solvedMap.map((k, v) => MapEntry(k, v.toList()));
     await p.setString('solvedMap', jsonEncode(sEnc));
@@ -132,6 +141,11 @@ class _MainShellState extends State<MainShell> {
     final tot = _catTotal[k] ?? 0;
     if (tot == 0) return 0;
     return (((_catCorrect[k] ?? 0) / tot) * 100).round();
+  }
+
+  void _earnBonusStars(int amount) {
+    setState(() => _stars += amount);
+    _saveData();
   }
 
   void _onAnswered(
@@ -174,6 +188,45 @@ class _MainShellState extends State<MainShell> {
     _saveData();
   }
 
+  void _openShop() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AvatarShopScreen(
+          stars: _stars,
+          selectedId: _selectedAvatar,
+          unlockedIds: _unlockedAvatars,
+          onBuy: (item) {
+            setState(() {
+              _stars -= item.price;
+              _unlockedAvatars.add(item.id);
+              _selectedAvatar = item.id;
+            });
+            _saveData();
+          },
+          onSelect: (id) {
+            setState(() => _selectedAvatar = id);
+            _saveData();
+          },
+        ),
+      ),
+    );
+  }
+
+  void _openMiningGame() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MiningGameScreen(
+          grade: _grade,
+          soundEnabled: _soundEnabled,
+          onAnswered: _onAnswered,
+          onEarnStars: _earnBonusStars,
+        ),
+      ),
+    );
+  }
+
   void _startQuiz({
     required String title,
     QuestionCategory? category,
@@ -211,6 +264,7 @@ class _MainShellState extends State<MainShell> {
       ),
     );
   }
+
   @override
   Widget build(BuildContext context) {
     final pages = [
@@ -268,9 +322,9 @@ class _MainShellState extends State<MainShell> {
           ),
           child: Row(
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(18),
-                child: Image.asset('icon.png', width: 64, height: 64),
+              GestureDetector(
+                onTap: _openShop,
+                child: AvatarBadge(avatarId: _selectedAvatar, size: 64),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -337,6 +391,26 @@ class _MainShellState extends State<MainShell> {
                   count: 15,
                   isExamMode: true,
                 ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: _modeBtn(
+                '⛏️ Blok Madeni',
+                const Color(0xFF0EA5E9),
+                _openMiningGame,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _modeBtn(
+                '🛍️ İkon Dükkanı',
+                const Color(0xFFF59E0B),
+                _openShop,
               ),
             ),
           ],
@@ -505,7 +579,7 @@ class _MainShellState extends State<MainShell> {
                 backgroundColor: cat.bgColor,
                 child: _catIcon(cat),
               ),
-              title: Text('${cat.title} •${m.grade}. Sınıf',
+              title: Text('${cat.title} • ${m.grade}. Sınıf',
                   style: const TextStyle(fontWeight: FontWeight.w800)),
               subtitle: Text(QuestionEngine.levelTag(q.level)),
               trailing: TextButton(
@@ -658,7 +732,7 @@ class _MainShellState extends State<MainShell> {
                               style:
                                   const TextStyle(fontWeight: FontWeight.w700)),
                           Text('%$a ($s soru)',
-                                                             style: const TextStyle(
+                              style: const TextStyle(
                                   fontSize: 12, fontWeight: FontWeight.w700)),
                         ],
                       ),
@@ -692,6 +766,8 @@ class _MainShellState extends State<MainShell> {
               _totalCorrect = 0;
               _totalAnswered = 0;
               _totalSeconds = 0;
+              _selectedAvatar = 'mascot';
+              _unlockedAvatars = {'mascot'};
               _solvedMap.clear();
               _catCorrect.clear();
               _catTotal.clear();
