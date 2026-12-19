@@ -27,3 +27,7 @@ flutter:
   assets:
     - icon.png
     
+flutter:
+  assets:
+    - icon.png
+    - assets/avatars/
