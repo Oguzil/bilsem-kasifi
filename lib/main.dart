@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'engine/question_engine.dart';
 import 'models/bilsem_models.dart';
+import 'screens/lesson_screen.dart';
 import 'screens/quiz_screen.dart';
 import 'screens/solution_screen.dart';
 
@@ -24,6 +25,13 @@ class BilsemKasifiApp extends StatelessWidget {
         colorSchemeSeed: const Color(0xFF2EC4B6),
         scaffoldBackgroundColor: const Color(0xFFF6F9FC),
       ),
+      builder: (context, child) {
+        final mq = MediaQuery.of(context);
+        return MediaQuery(
+          data: mq.copyWith(textScaler: const TextScaler.linear(1.22)),
+          child: child!,
+        );
+      },
       home: const MainShell(),
     );
   }
@@ -45,7 +53,6 @@ class _MainShellState extends State<MainShell> {
   int _totalSeconds = 0;
   bool _soundEnabled = true;
 
-  // key: "grade_catIndex" -> çözülen soru ID'leri
   final Map<String, Set<int>> _solvedMap = {};
   final Map<String, int> _catCorrect = {};
   final Map<String, int> _catTotal = {};
@@ -144,13 +151,11 @@ class _MainShellState extends State<MainShell> {
         _totalCorrect++;
         _stars += 10;
         _catCorrect[k] = (_catCorrect[k] ?? 0) + 1;
-        // Doğru çözüldüyse hata defterinden çıkar
         _mistakes.removeWhere((m) =>
             m.grade == q.grade &&
             m.categoryIndex == q.category.index &&
             m.questionId == q.id);
       } else {
-        // Hata defterine ekle (aynısı varsa güncelle)
         _mistakes.removeWhere((m) =>
             m.grade == q.grade &&
             m.categoryIndex == q.category.index &&
@@ -251,7 +256,6 @@ class _MainShellState extends State<MainShell> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        // Üst Profil ve Maskot Kartı
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -301,7 +305,6 @@ class _MainShellState extends State<MainShell> {
           ),
         ),
         const SizedBox(height: 14),
-        // Sınıf Seçici
         SegmentedButton<int>(
           segments: const [
             ButtonSegment(value: 1, label: Text('1. Sınıf')),
@@ -315,7 +318,6 @@ class _MainShellState extends State<MainShell> {
           },
         ),
         const SizedBox(height: 14),
-        // Hızlı Modlar
         Row(
           children: [
             Expanded(
@@ -351,7 +353,7 @@ class _MainShellState extends State<MainShell> {
             crossAxisCount: isWide ? 3 : 2,
             crossAxisSpacing: 10,
             mainAxisSpacing: 10,
-            childAspectRatio: isWide ? 1.6 : 1.35,
+            childAspectRatio: isWide ? 1.35 : 1.05,
           ),
           itemBuilder: (_, i) {
             final cat = QuestionCategory.values[i];
@@ -363,7 +365,7 @@ class _MainShellState extends State<MainShell> {
                 count: 10,
               ),
               child: Container(
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: cat.bgColor,
                   borderRadius: BorderRadius.circular(20),
@@ -384,8 +386,38 @@ class _MainShellState extends State<MainShell> {
                       ],
                     ),
                     Text(cat.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                            fontSize: 15, fontWeight: FontWeight.w900)),
+                            fontSize: 14, fontWeight: FontWeight.w900)),
+                    SizedBox(
+                      height: 30,
+                      child: FilledButton.tonal(
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          backgroundColor: Colors.white.withAlpha(200),
+                          foregroundColor: cat.accentColor,
+                        ),
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => LessonScreen(
+                                category: cat,
+                                onStartPractice: () => _startQuiz(
+                                  title: '${cat.title} ($_grade. Sınıf)',
+                                  category: cat,
+                                  count: 10,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                        child: const Text('📖 Konu',
+                            style: TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.w900)),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -473,7 +505,7 @@ class _MainShellState extends State<MainShell> {
                 backgroundColor: cat.bgColor,
                 child: _catIcon(cat),
               ),
-              title: Text('${cat.title} • ${m.grade}. Sınıf',
+              title: Text('${cat.title} •${m.grade}. Sınıf',
                   style: const TextStyle(fontWeight: FontWeight.w800)),
               subtitle: Text(QuestionEngine.levelTag(q.level)),
               trailing: TextButton(
@@ -626,7 +658,7 @@ class _MainShellState extends State<MainShell> {
                               style:
                                   const TextStyle(fontWeight: FontWeight.w700)),
                           Text('%$a ($s soru)',
-                              style: const TextStyle(
+                                                             style: const TextStyle(
                                   fontSize: 12, fontWeight: FontWeight.w700)),
                         ],
                       ),
