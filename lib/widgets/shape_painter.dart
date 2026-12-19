@@ -14,6 +14,14 @@ class VisualItemWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (item.isMirrorLine) {
+      return SizedBox(
+        width: size * 0.35,
+        height: size,
+        child: CustomPaint(painter: _MirrorLinePainter()),
+      );
+    }
+
     if (item.isMissing) {
       return Container(
         width: size,
@@ -24,21 +32,14 @@ class VisualItemWidget extends StatelessWidget {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(12),
           border: Border.all(color: const Color(0xFFFFB703), width: 2.2),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFFFFB703).withAlpha(65),
-              blurRadius: 8,
-              offset: const Offset(0, 3),
-            ),
-          ],
         ),
         alignment: Alignment.center,
         child: Text(
           '?',
           style: TextStyle(
-            fontSize: size * 0.52,
+            fontSize: size * 0.5,
             fontWeight: FontWeight.w900,
             color: const Color(0xFFD97706),
           ),
@@ -56,24 +57,57 @@ class VisualItemWidget extends StatelessWidget {
       );
     }
 
-    if (item.text != null) {
+    if (item.quadColors != null && item.quadColors!.length == 4) {
       return Container(
         width: size,
         height: size,
         decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: Colors.black26, width: 1.5),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            Expanded(
+              child: Row(
+                children: [
+                  Expanded(child: Container(color: item.quadColors![0])),
+                  Expanded(child: Container(color: item.quadColors![1])),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Row(
+                children: [
+                  Expanded(child: Container(color: item.quadColors![2])),
+                  Expanded(child: Container(color: item.quadColors![3])),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (item.text != null) {
+      return Container(
+        width: size,
+        height: size,
+                decoration: BoxDecoration(
           color: item.color.withAlpha(25),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: item.color.withAlpha(110), width: 1.8),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: item.color.withAlpha(115), width: 1.8),
         ),
         alignment: Alignment.center,
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Padding(
-            padding: const EdgeInsets.all(6),
+            padding: const EdgeInsets.all(5),
             child: Text(
               item.text!,
+              textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: size * 0.42,
+                fontSize: size * 0.38,
                 fontWeight: FontWeight.w900,
                 color: item.color,
               ),
@@ -86,11 +120,27 @@ class VisualItemWidget extends StatelessWidget {
     return SizedBox(
       width: size,
       height: size,
-      child: CustomPaint(
-        painter: _ShapePainter(item),
-      ),
+      child: CustomPaint(painter: _ShapePainter(item)),
     );
   }
+}
+
+class _MirrorLinePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = const Color(0xFF3F51B5)
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
+    double y = 4;
+    while (y < size.height - 4) {
+      canvas.drawLine(Offset(size.width / 2, y), Offset(size.width / 2, y + 7), paint);
+      y += 12;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _ShapePainter extends CustomPainter {
@@ -104,12 +154,11 @@ class _ShapePainter extends CustomPainter {
 
     canvas.save();
     canvas.translate(center.dx, center.dy);
+    if (item.flipX) canvas.scale(-1, 1);
     canvas.rotate(item.rotationSteps * (pi / 4));
 
     final path = _buildPath(item.shape ?? ShapeType.circle, radius);
-
-    // Hafif 3D gölge
-    canvas.drawShadow(path, Colors.black.withAlpha(45), 4, false);
+    canvas.drawShadow(path, Colors.black.withAlpha(40), 3, false);
 
     final fillPaint = Paint()
       ..color = item.filled ? item.color : Colors.white
@@ -117,7 +166,7 @@ class _ShapePainter extends CustomPainter {
 
     final strokePaint = Paint()
       ..color = item.filled ? Color.lerp(item.color, Colors.black, 0.25)! : item.color
-      ..strokeWidth = item.filled ? 2.2 : 3.4
+      ..strokeWidth = item.filled ? 2.0 : 3.2
       ..style = PaintingStyle.stroke
       ..strokeJoin = StrokeJoin.round;
 
@@ -132,7 +181,6 @@ class _ShapePainter extends CustomPainter {
         canvas.drawCircle(o, radius * 0.13, dotPaint);
       }
     }
-
     canvas.restore();
   }
 
@@ -150,8 +198,8 @@ class _ShapePainter extends CustomPainter {
         break;
       case ShapeType.square:
         path.addRRect(RRect.fromRectAndRadius(
-          Rect.fromCenter(center: Offset.zero, width: r * 1.75, height: r * 1.75),
-          const Radius.circular(8),
+          Rect.fromCenter(center: Offset.zero, width: r * 1.72, height: r * 1.72),
+          const Radius.circular(6),
         ));
         break;
       case ShapeType.triangle:
@@ -204,9 +252,7 @@ class _ShapePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _ShapePainter oldDelegate) =>
-      oldDelegate.item.signature != item.signature;
-}
-
+      oldDelegate.item.signature !=
 class _IsometricCubePainter extends CustomPainter {
   final List<List<int>> grid;
   final Color baseColor;
@@ -226,14 +272,13 @@ class _IsometricCubePainter extends CustomPainter {
     final leftPaint = Paint()..color = baseColor;
     final rightPaint = Paint()..color = Color.lerp(baseColor, Colors.black, 0.22)!;
     final borderPaint = Paint()
-      ..color = Colors.white.withAlpha(180)
+      ..color = Colors.white.withAlpha(185)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2;
 
     for (int r = 0; r < rows; r++) {
       for (int c = 0; c < cols; c++) {
-        final height = grid[r][c];
-        for (int z = 0; z < height; z++) {
+        for (int z = 0; z < grid[r][c]; z++) {
           final cx = originX + (c - r) * (tileW * 0.88);
           final cy = originY + (c + r) * (tileH * 0.88) - z * (tileH * 1.15);
           _drawCube(canvas, Offset(cx, cy), tileW * 0.88, tileH * 0.88,
@@ -243,46 +288,83 @@ class _IsometricCubePainter extends CustomPainter {
     }
   }
 
-  void _drawCube(
-    Canvas canvas,
-    Offset center,
-    double dx,
-    double dy,
-    Paint top,
-    Paint left,
-    Paint right,
-    Paint border,
-  ) {
+  void _drawCube(Canvas canvas, Offset c, double dx, double dy, Paint top,
+      Paint left, Paint right, Paint border) {
     final h = dy * 1.15;
-    final topPath = Path()
-      ..moveTo(center.dx, center.dy - dy)
-      ..lineTo(center.dx + dx, center.dy)
-      ..lineTo(center.dx, center.dy + dy)
-      ..lineTo(center.dx - dx, center.dy)
+    final topP = Path()
+      ..moveTo(c.dx, c.dy - dy)
+      ..lineTo(c.dx + dx, c.dy)
+      ..lineTo(c.dx, c.dy + dy)
+      ..lineTo(c.dx - dx, c.dy)
       ..close();
-
-    final leftPath = Path()
-      ..moveTo(center.dx - dx, center.dy)
-      ..lineTo(center.dx, center.dy + dy)
-      ..lineTo(center.dx, center.dy + dy + h)
-      ..lineTo(center.dx - dx, center.dy + h)
+    final leftP = Path()
+      ..moveTo(c.dx - dx, c.dy)
+      ..lineTo(c.dx, c.dy + dy)
+      ..lineTo(c.dx, c.dy + dy + h)
+      ..lineTo(c.dx - dx, c.dy + h)
       ..close();
-
-    final rightPath = Path()
-      ..moveTo(center.dx + dx, center.dy)
-      ..lineTo(center.dx, center.dy + dy)
-      ..lineTo(center.dx, center.dy + dy + h)
-      ..lineTo(center.dx + dx, center.dy + h)
+    final rightP = Path()
+      ..moveTo(c.dx + dx, c.dy)
+      ..lineTo(c.dx, c.dy + dy)
+      ..lineTo(c.dx, c.dy + dy + h)
+      ..lineTo(c.dx + dx, c.dy + h)
       ..close();
-
-    canvas.drawPath(leftPath, left);
-    canvas.drawPath(rightPath, right);
-    canvas.drawPath(topPath, top);
-    canvas.drawPath(leftPath, border);
-    canvas.drawPath(rightPath, border);
-    canvas.drawPath(topPath, border);
+    canvas.drawPath(leftP, left);
+    canvas.drawPath(rightP, right);
+    canvas.drawPath(topP, top);
+    canvas.drawPath(leftP, border);
+    canvas.drawPath(rightP, border);
+    canvas.drawPath(topP, border);
   }
 
   @override
   bool shouldRepaint(covariant _IsometricCubePainter oldDelegate) => true;
+}
+
+class ConfettiBurst extends StatelessWidget {
+  final Animation<double> animation;
+  const ConfettiBurst({super.key, required this.animation});
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: AnimatedBuilder(
+        animation: animation,
+        builder: (_, __) => CustomPaint(
+          size: Size.infinite,
+          painter: _ConfettiPainter(animation.value),
+        ),
+      ),
+    );
+  }
+}
+
+class _ConfettiPainter extends CustomPainter {
+  final double t;
+  _ConfettiPainter(this.t);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (t <= 0 || t >= 1) return;
+    final colors = [
+      const Color(0xFFFF595E),
+      const Color(0xFFFFCA3A),
+      const Color(0xFF8AC926),
+      const Color(0xFF1982C4),
+      const Color(0xFF6A4C93),
+    ];
+    final rng = Random(42);
+    for (int i = 0; i < 36; i++) {
+      final startX = size.width * (0.1 + rng.nextDouble() * 0.8);
+      final vx = (rng.nextDouble() - 0.5) * 140;
+      final vy = -120 - rng.nextDouble() * 180;
+      final x = startX + vx * t;
+      final y = size.height * 0.45 + vy * t + 420 * t * t;
+      final paint = Paint()..color = colors[i % colors.length].withAlpha(((1 - t) * 255).round());
+      canvas.drawCircle(Offset(x, y), 5 + rng.nextDouble() * 4, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ConfettiPainter oldDelegate) => oldDelegate.t != t;
 }
