@@ -43,6 +43,7 @@ class _QuizScreenState extends State<QuizScreen>
   bool _hideMemory = false;
   Timer? _clockTimer;
   Timer? _memoryTimer;
+  Timer? _autoNextTimer;
   late AnimationController _confettiCtrl;
   final List<(BilsemQuestion, int)> _wrongList = [];
 
@@ -83,6 +84,7 @@ class _QuizScreenState extends State<QuizScreen>
   void dispose() {
     _clockTimer?.cancel();
     _memoryTimer?.cancel();
+    _autoNextTimer?.cancel();
     _confettiCtrl.dispose();
     super.dispose();
   }
@@ -116,13 +118,19 @@ class _QuizScreenState extends State<QuizScreen>
       _confettiCtrl.forward(from: 0);
       if (widget.soundEnabled) SystemSound.play(SystemSoundType.click);
       HapticFeedback.lightImpact();
+      setState(() => _selected = i);
+      _autoNextTimer?.cancel();
+      _autoNextTimer = Timer(const Duration(milliseconds: 850), () {
+        if (mounted) _next();
+      });
     } else {
       HapticFeedback.heavyImpact();
+      setState(() => _selected = i);
     }
-    setState(() => _selected = i);
   }
 
   void _next() {
+    _autoNextTimer?.cancel();
     if (_index + 1 >= widget.questions.length) {
       _showResultDialog();
       return;
@@ -159,7 +167,7 @@ class _QuizScreenState extends State<QuizScreen>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Doğru: $_correct / $total (%$pct)',
+            Text('Doğru: $_correct / $total (\%$pct)',
                 style:
                     const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
             Text('Yanlış: ${_wrongList.length}  •  Süre: ${_fmt(_seconds)}'),
@@ -184,29 +192,6 @@ class _QuizScreenState extends State<QuizScreen>
                         MaterialPageRoute(
                           builder: (_) => SolutionScreen(
                             question: _wrongList[idx].$1,
-                            chosenIndex: _wrongList[idx].$2,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-        actions: [
-          FilledButton(
-            onPressed: () {
-              Navigator.pop(context);
-              Navigator.pop(context);
-            },
-            child: const Text('Ana Sayfaya Dön'),
-          ),
-        ],
-      ),
-    );
-  }
   @override
   Widget build(BuildContext context) {
     final q = widget.questions[_index];
@@ -262,7 +247,6 @@ class _QuizScreenState extends State<QuizScreen>
                   borderRadius: BorderRadius.circular(8),
                 ),
                 const SizedBox(height: 12),
-                // Soru Alanı
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(14),
@@ -291,7 +275,6 @@ class _QuizScreenState extends State<QuizScreen>
                   ),
                 ),
                 const SizedBox(height: 12),
-                // Şıklar
                 Expanded(
                   child: GridView.builder(
                     itemCount: q.options.length,
@@ -342,7 +325,6 @@ class _QuizScreenState extends State<QuizScreen>
                     },
                   ),
                 ),
-                // Alt Aksiyon Çubuğu
                 if (_selected != null && !widget.isExamMode)
                   Row(
                     children: [
