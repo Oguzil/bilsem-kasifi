@@ -562,3 +562,380 @@ class _MainShellState extends State<MainShell> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              const Text('Beceri Durumu',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              const SizedBox(height: 12),
+              ...QuestionCategory.values.map((cat) {
+                final solved = _solvedCount(cat);
+                final acc = _catAccuracy(cat);
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Column(
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(cat.title,
+                              style: const TextStyle(fontWeight: FontWeight.w700)),
+                          Text('%$acc ($solved / 1000)',
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w700, fontSize: 12)),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      LinearProgressIndicator(
+                        value: (acc / 100).clamp(0.05, 1.0),
+                        minHeight: 7,
+                        borderRadius: BorderRadius.circular(6),
+                        valueColor: AlwaysStoppedAnimation(cat.accentColor),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        // Akıllı Öneri Kartı
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: const Color(0xFFE0F7F4),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Önerilen Çalışma',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                    Text(rec.title,
+                        style: const TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.w900)),
+                  ],
+                ),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFFFD166),
+                  foregroundColor: Colors.black87,
+                ),
+                onPressed: () => _startQuiz(
+                  title: rec.title,
+                  category: rec,
+                  count: 10,
+                ),
+                child: const Text('Çalış →',
+                    style: TextStyle(fontWeight: FontWeight.w900)),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _miniBadge(String text, Color bg) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(14)),
+      child: Text(text, style: const TextStyle(fontWeight: FontWeight.w800)),
+    );
+  }
+
+  Widget _modePill(String title, Color color, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 54,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: [
+            BoxShadow(color: color.withAlpha(75), blurRadius: 10, offset: const Offset(0, 4)),
+          ],
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          title,
+          style: const TextStyle(
+              color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15),
+        ),
+      ),
+    );
+  }
+
+  Widget _catIcon(QuestionCategory cat) {
+    switch (cat) {
+      case QuestionCategory.pattern:
+        return Icon(Icons.auto_awesome_mosaic_rounded, color: cat.accentColor);
+      case QuestionCategory.matrix:
+        return Icon(Icons.grid_view_rounded, color: cat.accentColor);
+      case QuestionCategory.oddOneOut:
+        return Icon(Icons.star_rounded, color: cat.accentColor);
+      case QuestionCategory.numberSeries:
+        return Text('123',
+            style: TextStyle(fontWeight: FontWeight.w900, color: cat.accentColor));
+      case QuestionCategory.cubeCounting:
+        return Icon(Icons.view_in_ar_rounded, color: cat.accentColor);
+      case QuestionCategory.memory:
+        return Icon(Icons.visibility_rounded, color: cat.accentColor);
+    }
+  }
+}
+
+// ---------------- SORU ÇÖZME EKRANI ----------------
+
+class QuizScreen extends StatefulWidget {
+  final String title;
+  final List<BilsemQuestion> questions;
+  final void Function(BilsemQuestion q, bool isCorrect) onAnswered;
+
+  const QuizScreen({
+    super.key,
+    required this.title,
+    required this.questions,
+    required this.onAnswered,
+  });
+
+  @override
+  State<QuizScreen> createState() => _QuizScreenState();
+}
+
+class _QuizScreenState extends State<QuizScreen> {
+  int _index = 0;
+  int _correct = 0;
+  int? _selected;
+  int _seconds = 0;
+  bool _hideMemory = false;
+  Timer? _clockTimer;
+  Timer? _memoryTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() => _seconds++);
+    });
+    _prepareMemory();
+  }
+
+  void _prepareMemory() {
+    _memoryTimer?.cancel();
+    if (widget.questions[_index].isMemoryType) {
+      _hideMemory = false;
+      _memoryTimer = Timer(const Duration(seconds: 4), () {
+        if (mounted) setState(() => _hideMemory = true);
+      });
+    } else {
+      _hideMemory = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _clockTimer?.cancel();
+    _memoryTimer?.cancel();
+    super.dispose();
+  }
+
+  String get _formattedTime {
+    final m = (_seconds ~/ 60).toString().padLeft(2, '0');
+    final s = (_seconds % 60).toString().padLeft(2, '0');
+    return '$m:$s';
+  }
+
+  void _pick(int i) {
+    if (_selected != null) return;
+    final q = widget.questions[_index];
+    final ok = i == q.correctIndex;
+    if (ok) _correct++;
+    widget.onAnswered(q, ok);
+    setState(() => _selected = i);
+  }
+
+  void _next() {
+    if (_index + 1 >= widget.questions.length) {
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          title: const Text('🦊 Süpersin!'),
+          content: Text(
+              '${widget.questions.length} sorudan$_correct doğru!\n+${_correct * 10} Yıldız kazandın.'),
+          actions: [
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(context);
+                Navigator.pop(context);
+              },
+              child: const Text('Tamam'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+    setState(() {
+      _index++;
+      _selected = null;
+    });
+    _prepareMemory();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = widget.questions[_index];
+    final letters = ['A', 'B', 'C', 'D'];
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+        backgroundColor: Colors.transparent,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.lightbulb_rounded, color: Color(0xFFFFB703)),
+            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('💡 İpucu: ${q.hint}')),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: Chip(label: Text('⏱ $_formattedTime')),
+          ),
+        ],
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            LinearProgressIndicator(
+              value: (_index + 1) / widget.questions.length,
+              minHeight: 8,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            const SizedBox(height: 14),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Column(
+                children: [
+                  Text(q.prompt,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+                  if (q.gridItems.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    if (_hideMemory)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 18),
+                        child: Text('🙈 Şekiller gizlendi! Doğru şıkkı seç.',
+                            style: TextStyle(fontWeight: FontWeight.w800)),
+                      )
+                    else
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        alignment: WrapAlignment.center,
+                        children: q.gridItems
+                            .map((item) => VisualItemWidget(
+                                  item: item,
+                                  size: item.cubeGrid != null
+                                      ? 140
+                                      : (q.gridColumns >= 5 ? 48 : 64),
+                                ))
+                            .toList(),
+                      ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Expanded(
+              child: GridView.builder(
+                itemCount: q.options.length,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  childAspectRatio: 1.3,
+                ),
+                itemBuilder: (_, i) {
+                  final isRight = i == q.correctIndex;
+                  final isSel = _selected == i;
+                  Color border = const Color(0xFFE5E7EB);
+                  Color bg = Colors.white;
+                  if (_selected != null) {
+                    if (isRight) {
+                      border = const Color(0xFF2ECC71);
+                      bg = const Color(0xFFE8F8F0);
+                    } else if (isSel) {
+                      border = const Color(0xFFFF595E);
+                      bg = const Color(0xFFFFEBEE);
+                    }
+                  }
+                  return GestureDetector(
+                    onTap: () => _pick(i),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: bg,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: border, width: 2.4),
+                      ),
+                      child: Stack(
+                        children: [
+                          Positioned(
+                            top: 8,
+                            left: 10,
+                            child: Text(letters[i],
+                                style: const TextStyle(fontWeight: FontWeight.w900)),
+                          ),
+                          Center(child: VisualItemWidget(item: q.options[i], size: 64)),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            if (_selected != null)
+              Row(
+                children: [
+                                    const Icon(Icons.celebration_rounded,
+                      size: 36, color: Color(0xFFFF785A)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: SizedBox(
+                      height: 52,
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFFF785A),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(18)),
+                        ),
+                        onPressed: _next,
+                        child: Text(
+                          _index + 1 >= widget.questions.length
+                              ? 'Sonucu Gör'
+                              : 'Sonraki Soru →',
+                          style: const TextStyle(
+                              fontSize: 16, fontWeight: FontWeight.w900),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
