@@ -1,10 +1,10 @@
-import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'engine/question_engine.dart';
 import 'models/bilsem_models.dart';
-import 'widgets/shape_painter.dart';
+import 'screens/quiz_screen.dart';
+import 'screens/solution_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -17,16 +17,12 @@ class BilsemKasifiApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Bilsem Kaşifi',
+      title: 'BİLSEM Kaşifi',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        scaffoldBackgroundColor: const Color(0xFFFAF8F3),
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF2EC4B6),
-          primary: const Color(0xFF2EC4B6),
-          secondary: const Color(0xFFFF785A),
-        ),
+        colorSchemeSeed: const Color(0xFF2EC4B6),
+        scaffoldBackgroundColor: const Color(0xFFF6F9FC),
       ),
       home: const MainShell(),
     );
@@ -41,17 +37,19 @@ class MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<MainShell> {
-  int _tabIndex = 0;
-  int _selectedGrade = 1;
+  int _tab = 0;
+  int _grade = 1;
   int _stars = 0;
-  int _streak = 1;
-  int _dailySolved = 0;
-  int _totalAnswered = 0;
   int _totalCorrect = 0;
-  List<int> _weeklyCounts = [2, 5, 3, 6, 4, 7, 3]; // Pzt-Paz
-  Map<String, Set<int>> _solvedMap = {};
-  Map<String, int> _correctByCat = {};
-  Map<String, int> _totalByCat = {};
+  int _totalAnswered = 0;
+  int _totalSeconds = 0;
+  bool _soundEnabled = true;
+
+  // key: "grade_catIndex" -> çözülen soru ID'leri
+  final Map<String, Set<int>> _solvedMap = {};
+  final Map<String, int> _catCorrect = {};
+  final Map<String, int> _catTotal = {};
+  List<MistakeRecord> _mistakes = [];
 
   @override
   void initState() {
@@ -62,512 +60,561 @@ class _MainShellState extends State<MainShell> {
   String _key(int grade, QuestionCategory cat) => '${grade}_${cat.index}';
 
   Future<void> _loadData() async {
-    final prefs = await SharedPreferences.getInstance();
-    final rawSolved = prefs.getString('solved_map');
-    final parsed = <String, Set<int>>{};
-    if (rawSolved != null) {
-      (jsonDecode(rawSolved) as Map<String, dynamic>).forEach((k, v) {
-        parsed[k] = (v as List).map((e) => e as int).toSet();
-      });
-    }
-    final rawWeekly = prefs.getString('weekly_counts');
-    final rawCorrect = prefs.getString('correct_by_cat');
-    final rawTotal = prefs.getString('total_by_cat');
-
+    final p = await SharedPreferences.getInstance();
     setState(() {
-      _selectedGrade = prefs.getInt('selected_grade') ?? 1;
-      _stars = prefs.getInt('stars') ?? 0;
-      _streak = prefs.getInt('streak') ?? 1;
-      _dailySolved = prefs.getInt('daily_solved') ?? 0;
-      _totalAnswered = prefs.getInt('total_answered') ?? 0;
-      _totalCorrect = prefs.getInt('total_correct') ?? 0;
-      _solvedMap = parsed;
-      if (rawWeekly != null) {
-        _weeklyCounts = (jsonDecode(rawWeekly) as List).map((e) => e as int).toList();
+      _grade = p.getInt('grade') ?? 1;
+      _stars = p.getInt('stars') ?? 0;
+      _totalCorrect = p.getInt('totalCorrect') ?? 0;
+      _totalAnswered = p.getInt('totalAnswered') ?? 0;
+      _totalSeconds = p.getInt('totalSeconds') ?? 0;
+      _soundEnabled = p.getBool('soundEnabled') ?? true;
+
+      final solvedStr = p.getString('solvedMap');
+      if (solvedStr != null) {
+        final raw = jsonDecode(solvedStr) as Map<String, dynamic>;
+        raw.forEach((k, v) {
+          _solvedMap[k] = (v as List).map((e) => e as int).toSet();
+        });
       }
-      if (rawCorrect != null) {
-        _correctByCat = Map<String, int>.from(jsonDecode(rawCorrect));
+
+      final cCorr = p.getString('catCorrect');
+      if (cCorr != null) {
+        (jsonDecode(cCorr) as Map<String, dynamic>)
+            .forEach((k, v) => _catCorrect[k] = v as int);
       }
-      if (rawTotal != null) {
-        _totalByCat = Map<String, int>.from(jsonDecode(rawTotal));
+
+      final cTot = p.getString('catTotal');
+      if (cTot != null) {
+        (jsonDecode(cTot) as Map<String, dynamic>)
+            .forEach((k, v) => _catTotal[k] = v as int);
+      }
+
+      final mStr = p.getString('mistakes');
+      if (mStr != null) {
+        _mistakes = (jsonDecode(mStr) as List)
+            .map((e) => MistakeRecord.fromJson(e as Map<String, dynamic>))
+            .toList();
       }
     });
   }
 
   Future<void> _saveData() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt('selected_grade', _selectedGrade);
-    await prefs.setInt('stars', _stars);
-    await prefs.setInt('streak', _streak);
-    await prefs.setInt('daily_solved', _dailySolved);
-    await prefs.setInt('total_answered', _totalAnswered);
-    await prefs.setInt('total_correct', _totalCorrect);
-    await prefs.setString('weekly_counts', jsonEncode(_weeklyCounts));
-    await prefs.setString('correct_by_cat', jsonEncode(_correctByCat));
-    await prefs.setString('total_by_cat', jsonEncode(_totalByCat));
-    await prefs.setString(
-      'solved_map',
-      jsonEncode(_solvedMap.map((k, v) => MapEntry(k, v.toList()))),
+    final p = await SharedPreferences.getInstance();
+    await p.setInt('grade', _grade);
+    await p.setInt('stars', _stars);
+    await p.setInt('totalCorrect', _totalCorrect);
+    await p.setInt('totalAnswered', _totalAnswered);
+    await p.setInt('totalSeconds', _totalSeconds);
+    await p.setBool('soundEnabled', _soundEnabled);
+
+    final sEnc = _solvedMap.map((k, v) => MapEntry(k, v.toList()));
+    await p.setString('solvedMap', jsonEncode(sEnc));
+    await p.setString('catCorrect', jsonEncode(_catCorrect));
+    await p.setString('catTotal', jsonEncode(_catTotal));
+    await p.setString(
+      'mistakes',
+      jsonEncode(_mistakes.map((e) => e.toJson()).toList()),
     );
   }
 
-  void _recordAnswer(BilsemQuestion q, bool isCorrect) {
-    final k = _key(q.grade, q.category);
-    _solvedMap.putIfAbsent(k, () => <int>{}).add(q.id);
-    _totalByCat[k] = (_totalByCat[k] ?? 0) + 1;
-    if (isCorrect) _correctByCat[k] = (_correctByCat[k] ?? 0) + 1;
+  int _solvedCount(QuestionCategory cat) =>
+      _solvedMap[_key(_grade, cat)]?.length ?? 0;
 
-    final weekdayIdx = (DateTime.now().weekday - 1).clamp(0, 6);
+  int _catAccuracy(QuestionCategory cat) {
+    final k = _key(_grade, cat);
+    final tot = _catTotal[k] ?? 0;
+    if (tot == 0) return 0;
+    return (((_catCorrect[k] ?? 0) / tot) * 100).round();
+  }
+
+  void _onAnswered(
+    BilsemQuestion q,
+    bool isCorrect,
+    int chosenIndex,
+    int elapsedSec,
+  ) {
+    final k = _key(q.grade, q.category);
     setState(() {
       _totalAnswered++;
-      _dailySolved = (_dailySolved + 1).clamp(0, 10);
-      _weeklyCounts[weekdayIdx] = _weeklyCounts[weekdayIdx] + 1;
+      _totalSeconds += elapsedSec;
+      _catTotal[k] = (_catTotal[k] ?? 0) + 1;
+      _solvedMap.putIfAbsent(k, () => <int>{}).add(q.id);
+
       if (isCorrect) {
         _totalCorrect++;
         _stars += 10;
+        _catCorrect[k] = (_catCorrect[k] ?? 0) + 1;
+        // Doğru çözüldüyse hata defterinden çıkar
+        _mistakes.removeWhere((m) =>
+            m.grade == q.grade &&
+            m.categoryIndex == q.category.index &&
+            m.questionId == q.id);
+      } else {
+        // Hata defterine ekle (aynısı varsa güncelle)
+        _mistakes.removeWhere((m) =>
+            m.grade == q.grade &&
+            m.categoryIndex == q.category.index &&
+            m.questionId == q.id);
+        _mistakes.insert(
+          0,
+          MistakeRecord(
+            grade: q.grade,
+            categoryIndex: q.category.index,
+            questionId: q.id,
+            chosenIndex: chosenIndex,
+          ),
+        );
       }
     });
     _saveData();
   }
 
-  int _solvedCount(QuestionCategory cat) =>
-      _solvedMap[_key(_selectedGrade, cat)]?.length ?? 0;
-
-  int _catAccuracy(QuestionCategory cat) {
-    final k = _key(_selectedGrade, cat);
-    final t = _totalByCat[k] ?? 0;
-    if (t == 0) return 0;
-    return (((_correctByCat[k] ?? 0) / t) * 100).round();
-  }
-
-  QuestionCategory _recommendedCategory() {
-    QuestionCategory weakest = QuestionCategory.cubeCounting;
-    int lowest = 101;
-    for (final cat in QuestionCategory.values) {
-      final acc = _catAccuracy(cat);
-      if (acc < lowest) {
-        lowest = acc;
-        weakest = cat;
-      }
-    }
-    return weakest;
-  }
-
-  Future<void> _startQuiz({
+  void _startQuiz({
     required String title,
     QuestionCategory? category,
-    required int count,
-  }) async {
-    final cats = category != null ? [category] : QuestionCategory.values;
+    int count = 10,
+    bool isExamMode = false,
+  }) {
     final questions = <BilsemQuestion>[];
-    final temp = <String, Set<int>>{};
+    final used = <String>{};
 
     for (int i = 0; i < count; i++) {
-      final c = cats[i % cats.length];
-      final k = _key(_selectedGrade, c);
-      final used = {...(_solvedMap[k] ?? <int>{}), ...(temp[k] ?? <int>{})};
-      final id = QuestionEngine.pickNextUnsolvedId(used);
-      temp.putIfAbsent(k, () => <int>{}).add(id);
-      questions.add(QuestionEngine.generate(
-        grade: _selectedGrade,
-        category: c,
-        questionId: id,
-      ));
+      final cat = category ??
+          QuestionCategory.values[i % QuestionCategory.values.length];
+      final k = _key(_grade, cat);
+      final solved = Set<int>.from(_solvedMap[k] ?? <int>{});
+      int qId = QuestionEngine.pickNextUnsolvedId(solved);
+      while (used.contains('${cat.index}_$qId')) {
+        qId = (qId + 1) % QuestionEngine.poolSizePerGroup;
+      }
+      used.add('${cat.index}_$qId');
+      questions.add(
+        QuestionEngine.generate(grade: _grade, category: cat, questionId: qId),
+      );
     }
 
-    await Navigator.push(
+    Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => QuizScreen(
           title: title,
           questions: questions,
-          onAnswered: _recordAnswer,
+          isExamMode: isExamMode,
+          soundEnabled: _soundEnabled,
+          onAnswered: _onAnswered,
         ),
       ),
     );
-    setState(() {});
   }
-
   @override
   Widget build(BuildContext context) {
     final pages = [
-      _buildExploreTab(),
-      _buildJourneyTab(),
-      _buildProgressTab(parentMode: false),
-      _buildProgressTab(parentMode: true),
+      _buildHome(),
+      _buildMistakes(),
+      _buildBadges(),
+      _buildParent(),
     ];
 
     return Scaffold(
-      body: SafeArea(child: pages[_tabIndex]),
+      body: SafeArea(child: pages[_tab]),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _tabIndex,
-        backgroundColor: Colors.white,
-        indicatorColor: const Color(0xFF2EC4B6).withAlpha(45),
-        onDestinationSelected: (i) => setState(() => _tabIndex = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.explore_rounded), label: 'Keşfet'),
-          NavigationDestination(icon: Icon(Icons.route_rounded), label: 'Yolculuk'),
-          NavigationDestination(icon: Icon(Icons.bar_chart_rounded), label: 'Gelişim'),
-          NavigationDestination(icon: Icon(Icons.people_alt_rounded), label: 'Veli'),
-        ],
-      ),
-    );
-  }
-
-  // 1. KEŞFET (ANA SAYFA)
-  Widget _buildExploreTab() {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const CircleAvatar(
-                radius: 20,
-                backgroundColor: Color(0xFFFFE5D9),
-                child: Text('🦊', style: TextStyle(fontSize: 22)),
-              ),
-              const SizedBox(width: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFFE5E7EB)),
-                ),
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<int>(
-                    value: _selectedGrade,
-                    items: [1, 2, 3]
-                        .map((g) => DropdownMenuItem(
-                              value: g,
-                              child: Text('$g. Sınıf',
-                                  style: const TextStyle(fontWeight: FontWeight.w800)),
-                            ))
-                        .toList(),
-                    onChanged: (v) {
-                      if (v != null) {
-                        setState(() => _selectedGrade = v);
-                        _saveData();
-                      }
-                    },
-                  ),
-                ),
-              ),
-              const Spacer(),
-              _miniBadge('⭐ $_stars', const Color(0xFFFFF8E1)),
-              const SizedBox(width: 8),
-              _miniBadge('🔥 $_streak', const Color(0xFFFFEBEE)),
-            ],
+        selectedIndex: _tab,
+        onDestinationSelected: (i) => setState(() => _tab = i),
+        destinations: [
+          const NavigationDestination(
+            icon: Icon(Icons.home_rounded),
+            label: 'Ana Sayfa',
           ),
-          const SizedBox(height: 16),
-          // Günlük Görev Kartı
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(26),
-              gradient: const LinearGradient(
-                colors: [Color(0xFF2EC4B6), Color(0xFF1AA6B7)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF2EC4B6).withAlpha(80),
-                  blurRadius: 16,
-                  offset: const Offset(0, 8),
-                ),
-              ],
+          NavigationDestination(
+            icon: Badge(
+              isLabelVisible: _mistakes.isNotEmpty,
+              label: Text('${_mistakes.length}'),
+              child: const Icon(Icons.menu_book_rounded),
             ),
-            child: Row(
-              children: [
-                Container(
-                  width: 78,
-                  height: 78,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withAlpha(45),
-                    borderRadius: BorderRadius.circular(22),
-                  ),
-                  alignment: Alignment.center,
-                  child: const Text('🦊', style: TextStyle(fontSize: 48)),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Günlük Görev',
-                        style: TextStyle(
-                          fontSize: 21,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Bugün $_dailySolved / 10 soru çözdün!',
-                        style: TextStyle(
-                          color: Colors.white.withAlpha(235),
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      SizedBox(
-                        height: 40,
-                        child: FilledButton(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFFFFD166),
-                            foregroundColor: const Color(0xFF1F2937),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                          onPressed: () => _startQuiz(
-                            title: 'Günlük Görev ($_selectedGrade. Sınıf)',
-                            count: 10,
-                          ),
-                          child: const Text('Başla',
-                              style: TextStyle(fontWeight: FontWeight.w900)),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+            label: 'Hata Defteri',
           ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: _modePill(
-                  '📝 Deneme Sınavı',
-                  const Color(0xFFFF785A),
-                  () => _startQuiz(
-                    title: '$_selectedGrade. Sınıf Deneme Sınavı',
-                    count: 20,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _modePill(
-                  '🎲 Karışık Test',
-                  const Color(0xFF2ECC71),
-                  () => _startQuiz(
-                    title: 'Karışık 10 Soru',
-                    count: 10,
-                  ),
-                ),
-              ),
-            ],
+          const NavigationDestination(
+            icon: Icon(Icons.emoji_events_rounded),
+            label: 'Rozetler',
           ),
-          const SizedBox(height: 20),
-          const Text(
-            'Soru Türleri',
-            style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
-          ),
-          const SizedBox(height: 12),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: QuestionCategory.values.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
-              childAspectRatio: 1.45,
-            ),
-            itemBuilder: (_, i) {
-              final cat = QuestionCategory.values[i];
-              final solved = _solvedCount(cat);
-              return GestureDetector(
-                onTap: () => _startQuiz(
-                  title: '${cat.title} ($_selectedGrade. Sınıf)',
-                  category: cat,
-                  count: 10,
-                ),
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withAlpha(10),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: cat.bgColor,
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        alignment: Alignment.center,
-                        child: _catIcon(cat),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              cat.title,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 13.5,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '$solved / 1000',
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                color: Colors.grey,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            LinearProgressIndicator(
-                              value: (solved / 1000).clamp(0.0, 1.0),
-                              minHeight: 5,
-                              borderRadius: BorderRadius.circular(4),
-                              valueColor: AlwaysStoppedAnimation(cat.accentColor),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
+          const NavigationDestination(
+            icon: Icon(Icons.insights_rounded),
+            label: 'Veli Paneli',
           ),
         ],
       ),
     );
   }
 
-  // 2. YOLCULUK SEKMESİ
-  Widget _buildJourneyTab() {
-    return ListView.builder(
+  Widget _buildHome() {
+    final isWide = MediaQuery.of(context).size.width > 600;
+    return ListView(
       padding: const EdgeInsets.all(16),
-      itemCount: QuestionCategory.values.length,
-      itemBuilder: (_, i) {
-        final cat = QuestionCategory.values[i];
-        final solved = _solvedCount(cat);
-        return Card(
-          margin: const EdgeInsets.only(bottom: 12),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          child: ListTile(
-            contentPadding: const EdgeInsets.all(14),
-            leading: CircleAvatar(
-              radius: 26,
-              backgroundColor: cat.bgColor,
-              child: _catIcon(cat),
+      children: [
+        // Üst Profil ve Maskot Kartı
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF2EC4B6), Color(0xFF20A4F3)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
             ),
-            title: Text('Bölüm ${i + 1}: ${cat.title}',
-                style: const TextStyle(fontWeight: FontWeight.w800)),
-            subtitle: Text('$solved / 1000 soru tamamlandı'),
-            trailing: FilledButton(
-              onPressed: () => _startQuiz(
-                title: cat.title,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(18),
+                child: Image.asset('icon.png', width: 64, height: 64),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('BİLSEM Kaşifi',
+                        style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900)),
+                    const SizedBox(height: 4),
+                    Text('⭐ $_stars Yıldız  •  $_totalCorrect Doğru',
+                        style: const TextStyle(
+                            color: Colors.white, fontWeight: FontWeight.w700)),
+                  ],
+                ),
+              ),
+              IconButton(
+                icon: Icon(
+                  _soundEnabled
+                      ? Icons.volume_up_rounded
+                      : Icons.volume_off_rounded,
+                  color: Colors.white,
+                ),
+                onPressed: () {
+                  setState(() => _soundEnabled = !_soundEnabled);
+                  _saveData();
+                },
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        // Sınıf Seçici
+        SegmentedButton<int>(
+          segments: const [
+            ButtonSegment(value: 1, label: Text('1. Sınıf')),
+            ButtonSegment(value: 2, label: Text('2. Sınıf')),
+            ButtonSegment(value: 3, label: Text('3. Sınıf')),
+          ],
+          selected: {_grade},
+          onSelectionChanged: (s) {
+            setState(() => _grade = s.first);
+            _saveData();
+          },
+        ),
+        const SizedBox(height: 14),
+        // Hızlı Modlar
+        Row(
+          children: [
+            Expanded(
+              child: _modeBtn(
+                '⚡ Günlük Karma',
+                const Color(0xFFFF785A),
+                () => _startQuiz(title: 'Günlük Karma ($_grade. Sınıf)', count: 9),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _modeBtn(
+                '📝 Deneme Sınavı',
+                const Color(0xFF7B61FF),
+                () => _startQuiz(
+                  title: 'Gerçek Deneme Sınavı',
+                  count: 15,
+                  isExamMode: true,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        const Text('9 BİLSEM Alanı',
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 10),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: QuestionCategory.values.length,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: isWide ? 3 : 2,
+            crossAxisSpacing: 10,
+            mainAxisSpacing: 10,
+            childAspectRatio: isWide ? 1.6 : 1.35,
+          ),
+          itemBuilder: (_, i) {
+            final cat = QuestionCategory.values[i];
+            final solved = _solvedCount(cat);
+            return GestureDetector(
+              onTap: () => _startQuiz(
+                title: '${cat.title} ($_grade. Sınıf)',
                 category: cat,
                 count: 10,
               ),
-              child: const Text('Oyna'),
-            ),
-          ),
-        );
-      },
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: cat.bgColor,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        _catIcon(cat),
+                        Text('$solved/1000',
+                            style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: cat.accentColor)),
+                      ],
+                    ),
+                    Text(cat.title,
+                        style: const TextStyle(
+                            fontSize: 15, fontWeight: FontWeight.w900)),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ],
     );
   }
 
-  // 3 & 4. GELİŞİM VE VELİ PANELİ
-  Widget _buildProgressTab({required bool parentMode}) {
-    final days = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
-    final maxVal = _weeklyCounts.reduce((a, b) => a > b ? a : b).clamp(1, 999);
-    final rec = _recommendedCategory();
+  Widget _buildMistakes() {
+    if (_mistakes.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: Image.asset('icon.png', width: 90, height: 90),
+              ),
+              const SizedBox(height: 14),
+              const Text('Hata Defterin Tertemiz! 🎉',
+                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 6),
+              const Text(
+                'Yanlış yaptığın sorular burada toplanır; adım adım çözümüne bakıp tekrar çözebilirsin.',
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text(
-          parentMode ? 'Veli Raporu ($_selectedGrade. Sınıf)' : 'Gelişim Paneli',
-          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text('Hata Defteri (${_mistakes.length})',
+                style:
+                    const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+            FilledButton.tonal(
+              onPressed: () {
+                final qs = _mistakes.take(10).map((m) {
+                  return QuestionEngine.generate(
+                    grade: m.grade,
+                    category: QuestionCategory.values[m.categoryIndex],
+                    questionId: m.questionId,
+                  );
+                }).toList();
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => QuizScreen(
+                      title: 'Yanlışları Tekrar Çöz',
+                      questions: qs,
+                      soundEnabled: _soundEnabled,
+                      onAnswered: _onAnswered,
+                    ),
+                  ),
+                );
+              },
+              child: const Text('Tümünü Çöz'),
+            ),
+          ],
         ),
-        const SizedBox(height: 14),
-        // Haftalık Etkinlik Grafiği
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(22),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Haftalık Etkinlik',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-              const SizedBox(height: 16),
-              SizedBox(
-                height: 110,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: List.generate(7, (i) {
-                    final ratio = _weeklyCounts[i] / maxVal;
-                    return Column(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Container(
-                          width: 20,
-                          height: (ratio * 78).clamp(8.0, 78.0),
-                          decoration: BoxDecoration(
-                            color: i.isEven
-                                ? const Color(0xFF2EC4B6)
-                                : const Color(0xFFFF785A),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(days[i], style: const TextStyle(fontSize: 12)),
-                      ],
-                    );
-                  }),
-                ),
+        const SizedBox(height: 12),
+        ..._mistakes.map((m) {
+          final cat = QuestionCategory.values[m.categoryIndex];
+          final q = QuestionEngine.generate(
+            grade: m.grade,
+            category: cat,
+            questionId: m.questionId,
+          );
+          return Card(
+            margin: const EdgeInsets.only(bottom: 10),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            child: ListTile(
+              leading: CircleAvatar(
+                backgroundColor: cat.bgColor,
+                child: _catIcon(cat),
               ),
-            ],
-          ),
+              title: Text('${cat.title} • ${m.grade}. Sınıf',
+                  style: const TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: Text(QuestionEngine.levelTag(q.level)),
+              trailing: TextButton(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => SolutionScreen(
+                        question: q,
+                        chosenIndex: m.chosenIndex,
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('Çözüm →',
+                    style: TextStyle(fontWeight: FontWeight.w900)),
+              ),
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
+  Widget _buildBadges() {
+    final badges = [
+      ('🌱 İlk Adım', 'İlk 10 soruyu çöz', _totalAnswered >= 10),
+      ('⭐ Yıldız Avcısı', '500 Yıldıza ulaş', _stars >= 500),
+      (
+        '🧩 Matris Ustası',
+        '20 Matris sorusu çöz',
+        _solvedCount(QuestionCategory.matrix) >= 20
+      ),
+      (
+        '🧊 Küp Kaşifi',
+        '20 Küp Sayma sorusu çöz',
+        _solvedCount(QuestionCategory.cubeCounting) >= 20
+      ),
+      (
+        '🔐 Şifre Kırıcı',
+        '15 Şifreleme sorusu çöz',
+        _solvedCount(QuestionCategory.cipher) >= 15
+      ),
+      ('👑 BİLSEM Efsanesi', '100 doğru cevaba ulaş', _totalCorrect >= 100),
+    ];
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Text('Kazanılan Rozetler',
+            style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 12),
+        ...badges.map((b) {
+          final unlocked = b.$3;
+          return Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: unlocked ? Colors.white : Colors.grey.shade200,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: unlocked ? const Color(0xFFFFB703) : Colors.transparent,
+                width: 2,
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  unlocked ? Icons.verified_rounded : Icons.lock_rounded,
+                  color: unlocked ? const Color(0xFFFFB703) : Colors.grey,
+                  size: 30,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(b.$1,
+                          style: const TextStyle(
+                              fontSize: 15, fontWeight: FontWeight.w900)),
+                      Text(b.$2,
+                          style: const TextStyle(
+                              fontSize: 12, color: Colors.black54)),
+                    ],
+                  ),
+                ),
+                Text(
+                  unlocked ? 'AÇIK' : 'KİLİTLİ',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    color: unlocked ? const Color(0xFF2ECC71) : Colors.grey,
+                  ),
+                ),
+              ],
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
+  Widget _buildParent() {
+    final avgSec = _totalAnswered == 0
+        ? 0
+        : (_totalSeconds / _totalAnswered).round();
+    final acc = _totalAnswered == 0
+        ? 0
+        : ((_totalCorrect / _totalAnswered) * 100).round();
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Text('Veli Takip Paneli',
+            style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(child: _statCard('Genel Başarı', '%$acc')),
+            const SizedBox(width: 10),
+            Expanded(child: _statCard('Ort. Süre', '${avgSec} sn')),
+            const SizedBox(width: 10),
+            Expanded(child: _statCard('Toplam Soru', '$_totalAnswered')),
+          ],
         ),
         const SizedBox(height: 14),
-        // Beceri Durumu
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(20),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Beceri Durumu',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              Text('$_grade. Sınıf Konu Analizi',
+                  style: const TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w900)),
               const SizedBox(height: 12),
               ...QuestionCategory.values.map((cat) {
-                final solved = _solvedCount(cat);
-                final acc = _catAccuracy(cat);
+                final a = _catAccuracy(cat);
+                final s = _solvedCount(cat);
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: Column(
@@ -576,15 +623,16 @@ class _MainShellState extends State<MainShell> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(cat.title,
-                              style: const TextStyle(fontWeight: FontWeight.w700)),
-                          Text('%$acc ($solved / 1000)',
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w700)),
+                          Text('%$a ($s soru)',
                               style: const TextStyle(
-                                  fontWeight: FontWeight.w700, fontSize: 12)),
+                                  fontSize: 12, fontWeight: FontWeight.w700)),
                         ],
                       ),
                       const SizedBox(height: 4),
                       LinearProgressIndicator(
-                        value: (acc / 100).clamp(0.05, 1.0),
+                        value: (a / 100).clamp(0.05, 1.0),
                         minHeight: 7,
                         borderRadius: BorderRadius.circular(6),
                         valueColor: AlwaysStoppedAnimation(cat.accentColor),
@@ -596,57 +644,54 @@ class _MainShellState extends State<MainShell> {
             ],
           ),
         ),
-        const SizedBox(height: 14),
-        // Akıllı Öneri Kartı
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: const Color(0xFFE0F7F4),
-            borderRadius: BorderRadius.circular(20),
+        const SizedBox(height: 16),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: const Color(0xFFFF595E),
+            side: const BorderSide(color: Color(0xFFFF595E)),
           ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Önerilen Çalışma',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                    Text(rec.title,
-                        style: const TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.w900)),
-                  ],
-                ),
-              ),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFFFFD166),
-                  foregroundColor: Colors.black87,
-                ),
-                onPressed: () => _startQuiz(
-                  title: rec.title,
-                  category: rec,
-                  count: 10,
-                ),
-                child: const Text('Çalış →',
-                    style: TextStyle(fontWeight: FontWeight.w900)),
-              ),
-            ],
-          ),
+          icon: const Icon(Icons.delete_outline_rounded),
+          label: const Text('Tüm İlerlemeyi Sıfırla'),
+          onPressed: () async {
+            final p = await SharedPreferences.getInstance();
+            await p.clear();
+            setState(() {
+              _stars = 0;
+              _totalCorrect = 0;
+              _totalAnswered = 0;
+              _totalSeconds = 0;
+              _solvedMap.clear();
+              _catCorrect.clear();
+              _catTotal.clear();
+              _mistakes.clear();
+            });
+          },
         ),
       ],
     );
   }
 
-  Widget _miniBadge(String text, Color bg) {
+  Widget _statCard(String label, String val) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(14)),
-      child: Text(text, style: const TextStyle(fontWeight: FontWeight.w800)),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        children: [
+          Text(val,
+              style:
+                  const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 4),
+          Text(label,
+              style: const TextStyle(fontSize: 11, color: Colors.black54)),
+        ],
+      ),
     );
   }
 
-  Widget _modePill(String title, Color color, VoidCallback onTap) {
+  Widget _modeBtn(String title, Color color, VoidCallback onTap) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -654,16 +699,13 @@ class _MainShellState extends State<MainShell> {
         decoration: BoxDecoration(
           color: color,
           borderRadius: BorderRadius.circular(18),
-          boxShadow: [
-            BoxShadow(color: color.withAlpha(75), blurRadius: 10, offset: const Offset(0, 4)),
-          ],
         ),
         alignment: Alignment.center,
-        child: Text(
-          title,
-          style: const TextStyle(
-              color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15),
-        ),
+        child: Text(title,
+            style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w900,
+                fontSize: 14)),
       ),
     );
   }
@@ -678,264 +720,18 @@ class _MainShellState extends State<MainShell> {
         return Icon(Icons.star_rounded, color: cat.accentColor);
       case QuestionCategory.numberSeries:
         return Text('123',
-            style: TextStyle(fontWeight: FontWeight.w900, color: cat.accentColor));
+            style:
+                TextStyle(fontWeight: FontWeight.w900, color: cat.accentColor));
       case QuestionCategory.cubeCounting:
         return Icon(Icons.view_in_ar_rounded, color: cat.accentColor);
       case QuestionCategory.memory:
         return Icon(Icons.visibility_rounded, color: cat.accentColor);
+      case QuestionCategory.cipher:
+        return Icon(Icons.vpn_key_rounded, color: cat.accentColor);
+      case QuestionCategory.symmetry:
+        return Icon(Icons.flip_rounded, color: cat.accentColor);
+      case QuestionCategory.wholePart:
+        return Icon(Icons.extension_rounded, color: cat.accentColor);
     }
-  }
-}
-
-// ---------------- SORU ÇÖZME EKRANI ----------------
-
-class QuizScreen extends StatefulWidget {
-  final String title;
-  final List<BilsemQuestion> questions;
-  final void Function(BilsemQuestion q, bool isCorrect) onAnswered;
-
-  const QuizScreen({
-    super.key,
-    required this.title,
-    required this.questions,
-    required this.onAnswered,
-  });
-
-  @override
-  State<QuizScreen> createState() => _QuizScreenState();
-}
-
-class _QuizScreenState extends State<QuizScreen> {
-  int _index = 0;
-  int _correct = 0;
-  int? _selected;
-  int _seconds = 0;
-  bool _hideMemory = false;
-  Timer? _clockTimer;
-  Timer? _memoryTimer;
-
-  @override
-  void initState() {
-    super.initState();
-    _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() => _seconds++);
-    });
-    _prepareMemory();
-  }
-
-  void _prepareMemory() {
-    _memoryTimer?.cancel();
-    if (widget.questions[_index].isMemoryType) {
-      _hideMemory = false;
-      _memoryTimer = Timer(const Duration(seconds: 4), () {
-        if (mounted) setState(() => _hideMemory = true);
-      });
-    } else {
-      _hideMemory = false;
-    }
-  }
-
-  @override
-  void dispose() {
-    _clockTimer?.cancel();
-    _memoryTimer?.cancel();
-    super.dispose();
-  }
-
-  String get _formattedTime {
-    final m = (_seconds ~/ 60).toString().padLeft(2, '0');
-    final s = (_seconds % 60).toString().padLeft(2, '0');
-    return '$m:$s';
-  }
-
-  void _pick(int i) {
-    if (_selected != null) return;
-    final q = widget.questions[_index];
-    final ok = i == q.correctIndex;
-    if (ok) _correct++;
-    widget.onAnswered(q, ok);
-    setState(() => _selected = i);
-  }
-
-  void _next() {
-    if (_index + 1 >= widget.questions.length) {
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          title: const Text('🦊 Süpersin!'),
-          content: Text(
-              '${widget.questions.length} sorudan$_correct doğru!\n+${_correct * 10} Yıldız kazandın.'),
-          actions: [
-            FilledButton(
-              onPressed: () {
-                Navigator.pop(context);
-                Navigator.pop(context);
-              },
-              child: const Text('Tamam'),
-            ),
-          ],
-        ),
-      );
-      return;
-    }
-    setState(() {
-      _index++;
-      _selected = null;
-    });
-    _prepareMemory();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final q = widget.questions[_index];
-    final letters = ['A', 'B', 'C', 'D'];
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-        backgroundColor: Colors.transparent,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.lightbulb_rounded, color: Color(0xFFFFB703)),
-            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('💡 İpucu: ${q.hint}')),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: Chip(label: Text('⏱ $_formattedTime')),
-          ),
-        ],
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            LinearProgressIndicator(
-              value: (_index + 1) / widget.questions.length,
-              minHeight: 8,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            const SizedBox(height: 14),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: Column(
-                children: [
-                  Text(q.prompt,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
-                  if (q.gridItems.isNotEmpty) ...[
-                    const SizedBox(height: 14),
-                    if (_hideMemory)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 18),
-                        child: Text('🙈 Şekiller gizlendi! Doğru şıkkı seç.',
-                            style: TextStyle(fontWeight: FontWeight.w800)),
-                      )
-                    else
-                      Wrap(
-                        spacing: 10,
-                        runSpacing: 10,
-                        alignment: WrapAlignment.center,
-                        children: q.gridItems
-                            .map((item) => VisualItemWidget(
-                                  item: item,
-                                  size: item.cubeGrid != null
-                                      ? 140
-                                      : (q.gridColumns >= 5 ? 48 : 64),
-                                ))
-                            .toList(),
-                      ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            Expanded(
-              child: GridView.builder(
-                itemCount: q.options.length,
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                  childAspectRatio: 1.3,
-                ),
-                itemBuilder: (_, i) {
-                  final isRight = i == q.correctIndex;
-                  final isSel = _selected == i;
-                  Color border = const Color(0xFFE5E7EB);
-                  Color bg = Colors.white;
-                  if (_selected != null) {
-                    if (isRight) {
-                      border = const Color(0xFF2ECC71);
-                      bg = const Color(0xFFE8F8F0);
-                    } else if (isSel) {
-                      border = const Color(0xFFFF595E);
-                      bg = const Color(0xFFFFEBEE);
-                    }
-                  }
-                  return GestureDetector(
-                    onTap: () => _pick(i),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: bg,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: border, width: 2.4),
-                      ),
-                      child: Stack(
-                        children: [
-                          Positioned(
-                            top: 8,
-                            left: 10,
-                            child: Text(letters[i],
-                                style: const TextStyle(fontWeight: FontWeight.w900)),
-                          ),
-                          Center(child: VisualItemWidget(item: q.options[i], size: 64)),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-            if (_selected != null)
-              Row(
-                children: [
-                                    const Icon(Icons.celebration_rounded,
-                      size: 36, color: Color(0xFFFF785A)),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: SizedBox(
-                      height: 52,
-                      child: FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFFFF785A),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(18)),
-                        ),
-                        onPressed: _next,
-                        child: Text(
-                          _index + 1 >= widget.questions.length
-                              ? 'Sonucu Gör'
-                              : 'Sonraki Soru →',
-                          style: const TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.w900),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-          ],
-        ),
-      ),
-    );
   }
 }
