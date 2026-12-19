@@ -7,6 +7,9 @@ enum QuestionCategory {
   numberSeries,
   cubeCounting,
   memory,
+  cipher,
+  symmetry,
+  wholePart,
 }
 
 extension CategoryMeta on QuestionCategory {
@@ -24,6 +27,12 @@ extension CategoryMeta on QuestionCategory {
         return 'Küp Sayma';
       case QuestionCategory.memory:
         return 'Görsel Hafıza';
+      case QuestionCategory.cipher:
+        return 'Şifreleme';
+      case QuestionCategory.symmetry:
+        return 'Ayna & Simetri';
+      case QuestionCategory.wholePart:
+        return 'Bütün–Parça';
     }
   }
 
@@ -41,6 +50,12 @@ extension CategoryMeta on QuestionCategory {
         return const Color(0xFFFFF3E0);
       case QuestionCategory.memory:
         return const Color(0xFFE0F7FA);
+      case QuestionCategory.cipher:
+        return const Color(0xFFF3E5F5);
+      case QuestionCategory.symmetry:
+        return const Color(0xFFE8EAF6);
+      case QuestionCategory.wholePart:
+        return const Color(0xFFFFF8E1);
     }
   }
 
@@ -58,6 +73,12 @@ extension CategoryMeta on QuestionCategory {
         return const Color(0xFFFF9F1C);
       case QuestionCategory.memory:
         return const Color(0xFF00B4D8);
+      case QuestionCategory.cipher:
+        return const Color(0xFF9C27B0);
+      case QuestionCategory.symmetry:
+        return const Color(0xFF3F51B5);
+      case QuestionCategory.wholePart:
+        return const Color(0xFFE65100);
     }
   }
 }
@@ -72,7 +93,10 @@ class VisualItem {
   final int count;
   final String? text;
   final bool isMissing;
-  final List<List<int>>? cubeGrid; // Küp Sayma için yükseklik matrisi
+  final bool isMirrorLine;
+  final bool flipX;
+  final List<List<int>>? cubeGrid;
+  final List<Color>? quadColors; // Bütün-Parça (2x2 renkli karo)
 
   const VisualItem({
     this.shape,
@@ -82,8 +106,12 @@ class VisualItem {
     this.count = 1,
     this.text,
     this.isMissing = false,
+    this.isMirrorLine = false,
+    this.flipX = false,
     this.cubeGrid,
+    this.quadColors,
   });
+
   int get _visualRotation {
     switch (shape) {
       case ShapeType.circle:
@@ -99,33 +127,67 @@ class VisualItem {
   }
 
   String get signature =>
-      '${shape?.index}-${color.value}-$_visualRotation-$filled-$count-$text-${cubeGrid?.toString()}';
+      '${shape?.index}-${color.value}-$_visualRotation-$filled-$count-$flipX-$text-${cubeGrid?.toString()}-${quadColors?.map((c) => c.value).join(',')}';
 }
 
 class BilsemQuestion {
-  final int id; // 0..999 arası benzersiz ID
-  final int grade; // 1, 2, 3
+  final int id;
+  final int grade;
   final QuestionCategory category;
+  final int level;
   final String prompt;
   final List<VisualItem> gridItems;
   final int gridColumns;
+  final bool isMatrixGrid; // Tablette gerçek 3x3 / 2x2 tablo çizimi için
   final List<VisualItem> options;
   final int correctIndex;
   final String hint;
   final String explanation;
+  final List<String> solutionSteps; // Adım adım çözüm ekranı için
   final bool isMemoryType;
 
   const BilsemQuestion({
     required this.id,
     required this.grade,
     required this.category,
+    required this.level,
     required this.prompt,
     required this.gridItems,
     required this.gridColumns,
+    this.isMatrixGrid = false,
     required this.options,
     required this.correctIndex,
     required this.hint,
     required this.explanation,
+    required this.solutionSteps,
     this.isMemoryType = false,
   });
+}
+
+class MistakeRecord {
+  final int grade;
+  final int categoryIndex;
+  final int questionId;
+  final int chosenIndex;
+
+  const MistakeRecord({
+    required this.grade,
+    required this.categoryIndex,
+    required this.questionId,
+    required this.chosenIndex,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'g': grade,
+        'c': categoryIndex,
+        'q': questionId,
+        'ch': chosenIndex,
+      };
+
+  factory MistakeRecord.fromJson(Map<String, dynamic> m) => MistakeRecord(
+        grade: m['g'] as int,
+        categoryIndex: m['c'] as int,
+        questionId: m['q'] as int,
+        chosenIndex: m['ch'] as int,
+      );
 }
