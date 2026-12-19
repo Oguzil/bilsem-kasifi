@@ -12,12 +12,7 @@ class QuizScreen extends StatefulWidget {
   final List<BilsemQuestion> questions;
   final bool isExamMode;
   final bool soundEnabled;
-  final void Function(
-    BilsemQuestion q,
-    bool isCorrect,
-    int chosenIndex,
-    int elapsedSeconds,
-  ) onAnswered;
+  final void Function(BilsemQuestion q, bool isCorrect, int chosenIndex, int elapsedSeconds) onAnswered;
 
   const QuizScreen({
     super.key,
@@ -32,8 +27,7 @@ class QuizScreen extends StatefulWidget {
   State<QuizScreen> createState() => _QuizScreenState();
 }
 
-class _QuizScreenState extends State<QuizScreen>
-    with SingleTickerProviderStateMixin {
+class _QuizScreenState extends State<QuizScreen> with SingleTickerProviderStateMixin {
   int _index = 0;
   int _correct = 0;
   int? _selected;
@@ -51,10 +45,7 @@ class _QuizScreenState extends State<QuizScreen>
   void initState() {
     super.initState();
     _remainingSec = widget.questions.length * 45;
-    _confettiCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    );
+    _confettiCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
     _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       setState(() {
@@ -89,11 +80,7 @@ class _QuizScreenState extends State<QuizScreen>
     super.dispose();
   }
 
-  String _fmt(int s) {
-    final m = (s ~/ 60).toString().padLeft(2, '0');
-    final r = (s % 60).toString().padLeft(2, '0');
-    return '$m:$r';
-  }
+  String _fmt(int s) => '${(s ~/ 60).toString().padLeft(2, '0')}:${(s % 60).toString().padLeft(2, '0')}';
 
   void _pick(int i) {
     if (_selected != null) return;
@@ -155,10 +142,7 @@ class _QuizScreenState extends State<QuizScreen>
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         title: Row(
           children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Image.asset('icon.png', width: 42, height: 42),
-            ),
+            ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.asset('icon.png', width: 42, height: 42)),
             const SizedBox(width: 10),
             Text(widget.isExamMode ? 'Sınav Karnesi' : 'Harikasın!'),
           ],
@@ -167,17 +151,12 @@ class _QuizScreenState extends State<QuizScreen>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Doğru: $_correct / $total (\%$pct)',
-                style:
-                    const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+            Text('Doğru: $_correct / $total (%$pct)', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
             Text('Yanlış: ${_wrongList.length}  •  Süre: ${_fmt(_seconds)}'),
-            Text('Kazanılan Yıldız: +${_correct * 10} ⭐',
-                style: const TextStyle(
-                    fontWeight: FontWeight.w800, color: Color(0xFFD97706))),
+            Text('Kazanılan Yıldız: +${_correct * 10} ⭐', style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFFD97706))),
             if (_wrongList.isNotEmpty) ...[
               const SizedBox(height: 12),
-              const Text('Yanlış Soruların Çözümünü İncele:',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+              const Text('Yanlış Soruların Çözümünü İncele:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 6,
@@ -186,12 +165,29 @@ class _QuizScreenState extends State<QuizScreen>
                   _wrongList.length,
                   (idx) => ActionChip(
                     label: Text('Soru ${idx + 1} Çözümü'),
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => SolutionScreen(
-                            question: _wrongList[idx].$1,
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => SolutionScreen(question: _wrongList[idx].$1, chosenIndex: _wrongList[idx].$2)),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(context);
+              Navigator.pop(context);
+            },
+            child: const Text('Ana Sayfaya Dön'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final q = widget.questions[_index];
@@ -201,16 +197,13 @@ class _QuizScreenState extends State<QuizScreen>
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.title,
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+        title: Text(widget.title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
         backgroundColor: Colors.transparent,
         actions: [
           if (!widget.isExamMode)
             IconButton(
               icon: const Icon(Icons.lightbulb_rounded, color: Color(0xFFFFB703)),
-              onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('💡 İpucu: ${q.hint}')),
-              ),
+              onPressed: () => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('💡 İpucu: ${q.hint}'))),
             ),
           Padding(
             padding: const EdgeInsets.only(right: 12),
@@ -232,41 +225,26 @@ class _QuizScreenState extends State<QuizScreen>
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(QuestionEngine.levelTag(q.level),
-                        style: const TextStyle(
-                            fontSize: 12, fontWeight: FontWeight.w800)),
-                    Text('${_index + 1} / ${widget.questions.length}',
-                        style: const TextStyle(
-                            fontSize: 12, fontWeight: FontWeight.w800)),
+                    Text(QuestionEngine.levelTag(q.level), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                    Text('${_index + 1} / ${widget.questions.length}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
                   ],
                 ),
                 const SizedBox(height: 6),
-                LinearProgressIndicator(
-                  value: (_index + 1) / widget.questions.length,
-                  minHeight: 8,
-                  borderRadius: BorderRadius.circular(8),
-                ),
+                LinearProgressIndicator(value: (_index + 1) / widget.questions.length, minHeight: 8, borderRadius: BorderRadius.circular(8)),
                 const SizedBox(height: 12),
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(22),
-                  ),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
                   child: Column(
                     children: [
-                      Text(q.prompt,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                              fontSize: 15, fontWeight: FontWeight.w900)),
+                      Text(q.prompt, textAlign: TextAlign.center, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
                       if (q.gridItems.isNotEmpty) ...[
                         const SizedBox(height: 10),
                         if (_hideMemory)
                           const Padding(
                             padding: EdgeInsets.symmetric(vertical: 16),
-                            child: Text('🙈 Şekiller gizlendi! Doğru şıkkı seç.',
-                                style: TextStyle(fontWeight: FontWeight.w800)),
+                            child: Text('🙈 Şekiller gizlendi! Doğru şıkkı seç.', style: TextStyle(fontWeight: FontWeight.w800)),
                           )
                         else
                           _buildQuestionVisual(q, maxW),
@@ -301,23 +279,11 @@ class _QuizScreenState extends State<QuizScreen>
                       return GestureDetector(
                         onTap: () => _pick(i),
                         child: Container(
-                          decoration: BoxDecoration(
-                            color: bg,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: border, width: 2.4),
-                          ),
+                          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20), border: Border.all(color: border, width: 2.4)),
                           child: Stack(
                             children: [
-                              Positioned(
-                                top: 8,
-                                left: 10,
-                                child: Text(letters[i],
-                                    style: const TextStyle(
-                                        fontWeight: FontWeight.w900)),
-                              ),
-                              Center(
-                                  child: VisualItemWidget(
-                                      item: q.options[i], size: 60)),
+                              Positioned(top: 8, left: 10, child: Text(letters[i], style: const TextStyle(fontWeight: FontWeight.w900))),
+                              Center(child: VisualItemWidget(item: q.options[i], size: 60)),
                             ],
                           ),
                         ),
@@ -328,10 +294,7 @@ class _QuizScreenState extends State<QuizScreen>
                 if (_selected != null && !widget.isExamMode)
                   Row(
                     children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(14),
-                        child: Image.asset('icon.png', width: 46, height: 46),
-                      ),
+                      ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.asset('icon.png', width: 46, height: 46)),
                       const SizedBox(width: 8),
                       if (isWrongSelected)
                         Expanded(
@@ -339,26 +302,15 @@ class _QuizScreenState extends State<QuizScreen>
                             height: 50,
                             child: OutlinedButton.icon(
                               style: OutlinedButton.styleFrom(
-                                side: const BorderSide(
-                                    color: Color(0xFF2D8CFF), width: 2),
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(16)),
+                                side: const BorderSide(color: Color(0xFF2D8CFF), width: 2),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                               ),
                               icon: const Icon(Icons.menu_book_rounded),
-                              label: const Text('Çözümü Gör',
-                                  style:
-                                      TextStyle(fontWeight: FontWeight.w900)),
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => SolutionScreen(
-                                      question: q,
-                                      chosenIndex: _selected,
-                                    ),
-                                  ),
-                                );
-                              },
+                              label: const Text('Çözümü Gör', style: TextStyle(fontWeight: FontWeight.w900)),
+                              onPressed: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(builder: (_) => SolutionScreen(question: q, chosenIndex: _selected)),
+                              ),
                             ),
                           ),
                         ),
@@ -369,16 +321,12 @@ class _QuizScreenState extends State<QuizScreen>
                           child: FilledButton(
                             style: FilledButton.styleFrom(
                               backgroundColor: const Color(0xFFFF785A),
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16)),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                             ),
                             onPressed: _next,
                             child: Text(
-                              _index + 1 >= widget.questions.length
-                                  ? 'Sonucu Gör'
-                                  : 'Sonraki →',
-                              style: const TextStyle(
-                                  fontSize: 15, fontWeight: FontWeight.w900),
+                              _index + 1 >= widget.questions.length ? 'Sonucu Gör' : 'Sonraki →',
+                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
                             ),
                           ),
                         ),
@@ -393,6 +341,7 @@ class _QuizScreenState extends State<QuizScreen>
       ),
     );
   }
+
   Widget _buildQuestionVisual(BilsemQuestion q, double maxW) {
     if (q.isMatrixGrid) {
       final boxSize = min(maxW - 64, q.gridColumns >= 5 ? 270.0 : 230.0);
@@ -403,11 +352,7 @@ class _QuizScreenState extends State<QuizScreen>
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: q.gridItems.length,
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: q.gridColumns,
-            crossAxisSpacing: 6,
-            mainAxisSpacing: 6,
-          ),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: q.gridColumns, crossAxisSpacing: 6, mainAxisSpacing: 6),
           itemBuilder: (_, i) => Container(
             decoration: BoxDecoration(
               color: const Color(0xFFF8FAFC),
@@ -428,11 +373,7 @@ class _QuizScreenState extends State<QuizScreen>
       children: q.gridItems
           .map((item) => VisualItemWidget(
                 item: item,
-                size: item.cubeGrid != null
-                    ? 135
-                    : (q.category == QuestionCategory.cipher
-                        ? 86
-                        : (q.gridColumns >= 5 ? 48 : 60)),
+                size: item.cubeGrid != null ? 135 : (q.category == QuestionCategory.cipher ? 86 : (q.gridColumns >= 5 ? 48 : 60)),
               ))
           .toList(),
     );
