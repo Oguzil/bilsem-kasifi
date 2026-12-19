@@ -23,14 +23,15 @@ jobs:
       - name: Android projesini oluştur ve kodları yerleştir
         run: |
           mkdir -p /tmp/src
-          cp -r lib pubspec.yaml /tmp/src/
+          cp -r lib pubspec.yaml icon.* /tmp/src/
           flutter create --platforms=android --org com.bilsem.kasifi --project-name bilsem_kasifi .
           rm -rf lib pubspec.yaml
-          cp -r /tmp/src/lib /tmp/src/pubspec.yaml .
+          cp -r /tmp/src/lib /tmp/src/pubspec.yaml /tmp/src/icon.* .
 
-      - name: APK derle
+      - name: İkonu uygula ve APK derle
         run: |
           flutter pub get
+          dart run flutter_launcher_icons
           flutter build apk --release
 
       - name: APK çıktısını kaydet
