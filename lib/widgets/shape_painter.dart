@@ -286,4 +286,3 @@ class _IsometricCubePainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _IsometricCubePainter oldDelegate) => true;
 }
-w
