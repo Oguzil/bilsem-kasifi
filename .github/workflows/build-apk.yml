@@ -27,6 +27,7 @@ jobs:
           flutter create --platforms=android --org com.bilsem.kasifi --project-name bilsem_kasifi .
           rm -rf lib pubspec.yaml
           cp -r /tmp/src/lib /tmp/src/pubspec.yaml /tmp/src/icon.* .
+          sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' android/app/src/main/AndroidManifest.xml
 
       - name: İkonu uygula ve APK derle
         run: |
