@@ -41,9 +41,16 @@ class GearItem {
 const List<AvatarItem> kAvatars = [
   AvatarItem(id: 'mascot', name: 'Kaşif Tilki', assetPath: 'icon.png', fallbackEmoji: '🦊', price: 0, color: Color(0xFF2EC4B6)),
   AvatarItem(id: 'astronaut', name: 'Astronot Tilki', assetPath: 'assets/avatars/astronaut.png', fallbackEmoji: '🧑‍🚀', price: 60, color: Color(0xFF3B82F6)),
-  AvatarItem(id: 'robot', name: 'Zeki Robot', assetPath: 'assets/avatars/robot.png', fallbackEmoji: '🤖', price: 90, color: Color(0xFF6366F1)),
-  AvatarItem(id: 'owl', name: 'Bilge Baykuş', assetPath: 'assets/avatars/owl.png', fallbackEmoji: '🦉', price: 120, color: Color(0xFF8B5CF6)),
-  AvatarItem(id: 'dragon', name: 'Altın Ejderha', assetPath: 'assets/avatars/dragon.png', fallbackEmoji: '🐉', price: 180, color: Color(0xFF10B981)),
+  AvatarItem(id: 'wizard', name: 'Sihirbaz Tilki', assetPath: 'assets/avatars/wizard.png', fallbackEmoji: '🧙', price: 90, color: Color(0xFF7C3AED)),
+  AvatarItem(id: 'detective', name: 'Dedektif Tilki', assetPath: 'assets/avatars/detective.png', fallbackEmoji: '🕵️', price: 110, color: Color(0xFFB45309)),
+  AvatarItem(id: 'scientist', name: 'Bilgin Tilki', assetPath: 'assets/avatars/scientist.png', fallbackEmoji: '🔬', price: 130, color: Color(0xFF0EA5E9)),
+  AvatarItem(id: 'pilot', name: 'Pilot Tilki', assetPath: 'assets/avatars/pilot.png', fallbackEmoji: '👨‍✈️', price: 150, color: Color(0xFFD97706)),
+  AvatarItem(id: 'champion', name: 'Şampiyon Tilki', assetPath: 'assets/avatars/champion.png', fallbackEmoji: '👑', price: 200, color: Color(0xFFEAB308)),
+  AvatarItem(id: 'ninja', name: 'Ninja Tilki', assetPath: 'assets/avatars/ninja.png', fallbackEmoji: '🥷', price: 240, color: Color(0xFF334155)),
+  AvatarItem(id: 'diver', name: 'Dalgıç Tilki', assetPath: 'assets/avatars/diver.png', fallbackEmoji: '🤿', price: 280, color: Color(0xFF06B6D4)),
+  AvatarItem(id: 'firefighter', name: 'İtfaiyeci Tilki', assetPath: 'assets/avatars/firefighter.png', fallbackEmoji: '👨‍🚒', price: 320, color: Color(0xFFEF4444)),
+  AvatarItem(id: 'chef', name: 'Şef Aşçı Tilki', assetPath: 'assets/avatars/chef.png', fallbackEmoji: '👨‍🍳', price: 360, color: Color(0xFFF97316)),
+  AvatarItem(id: 'superhero', name: 'Süper Kahraman', assetPath: 'assets/avatars/superhero.png', fallbackEmoji: '🦸', price: 420, color: Color(0xFF3B82F6)),
 ];
 
 const List<GearItem> kGears = [
@@ -285,7 +292,7 @@ class _AvatarShopScreenState extends State<AvatarShopScreen> {
       length: 4,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('🛍️ Avatar Pazarı', style: TextStyle(fontWeight: FontWeight.w900)),
+          title: const Text('🛍️ Avatar & Kostüm Pazarı', style: TextStyle(fontWeight: FontWeight.w900)),
           backgroundColor: Colors.transparent,
           actions: [
             Padding(
@@ -325,10 +332,10 @@ class _AvatarShopScreenState extends State<AvatarShopScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Karakterin Hazır!', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
+                        Text('Kostümün Hazır!', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
                         SizedBox(height: 4),
                         Text(
-                          'Kazandığın yıldızlarla yeni karakter, şapka, gözlük ve aura al!',
+                          'Kazandığın yıldızlarla yeni kostümler, şapkalar, gözlükler ve auralar al!',
                           style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
                         ),
                       ],
@@ -342,7 +349,7 @@ class _AvatarShopScreenState extends State<AvatarShopScreen> {
               tabAlignment: TabAlignment.start,
               labelStyle: TextStyle(fontWeight: FontWeight.w900),
               tabs: [
-                Tab(text: '🐾 Karakterler'),
+                Tab(text: '🐾 Kostümler'),
                 Tab(text: '🎩 Şapkalar'),
                 Tab(text: '🕶️ Gözlükler'),
                 Tab(text: '✨ Çerçeveler'),
