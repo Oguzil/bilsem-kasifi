@@ -252,7 +252,8 @@ class _ShapePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _ShapePainter oldDelegate) =>
-      oldDelegate.item.signature !=
+      oldDelegate.item.signature !=item.signature
+  }
 class _IsometricCubePainter extends CustomPainter {
   final List<List<int>> grid;
   final Color baseColor;
