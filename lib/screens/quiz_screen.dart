@@ -393,7 +393,6 @@ class _QuizScreenState extends State<QuizScreen>
       ),
     );
   }
-
   Widget _buildQuestionVisual(BilsemQuestion q, double maxW) {
     if (q.isMatrixGrid) {
       final boxSize = min(maxW - 64, q.gridColumns >= 5 ? 270.0 : 230.0);
