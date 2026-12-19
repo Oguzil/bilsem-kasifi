@@ -56,7 +56,11 @@ class _MainShellState extends State<MainShell> {
   bool _soundEnabled = true;
 
   String _selectedAvatar = 'mascot';
+  String _selectedHat = 'hat_none';
+  String _selectedGlasses = 'gl_none';
+  String _selectedFrame = 'fr_none';
   Set<String> _unlockedAvatars = {'mascot'};
+  Set<String> _unlockedGears = {'hat_none', 'gl_none', 'fr_none'};
 
   final Map<String, Set<int>> _solvedMap = {};
   final Map<String, int> _catCorrect = {};
@@ -81,7 +85,11 @@ class _MainShellState extends State<MainShell> {
       _totalSeconds = p.getInt('totalSeconds') ?? 0;
       _soundEnabled = p.getBool('soundEnabled') ?? true;
       _selectedAvatar = p.getString('selectedAvatar') ?? 'mascot';
+      _selectedHat = p.getString('selectedHat') ?? 'hat_none';
+      _selectedGlasses = p.getString('selectedGlasses') ?? 'gl_none';
+      _selectedFrame = p.getString('selectedFrame') ?? 'fr_none';
       _unlockedAvatars = (p.getStringList('unlockedAvatars') ?? ['mascot']).toSet();
+      _unlockedGears = (p.getStringList('unlockedGears') ?? ['hat_none', 'gl_none', 'fr_none']).toSet();
 
       final solvedStr = p.getString('solvedMap');
       if (solvedStr != null) {
@@ -121,7 +129,11 @@ class _MainShellState extends State<MainShell> {
     await p.setInt('totalSeconds', _totalSeconds);
     await p.setBool('soundEnabled', _soundEnabled);
     await p.setString('selectedAvatar', _selectedAvatar);
+    await p.setString('selectedHat', _selectedHat);
+    await p.setString('selectedGlasses', _selectedGlasses);
+    await p.setString('selectedFrame', _selectedFrame);
     await p.setStringList('unlockedAvatars', _unlockedAvatars.toList());
+    await p.setStringList('unlockedGears', _unlockedGears.toList());
 
     final sEnc = _solvedMap.map((k, v) => MapEntry(k, v.toList()));
     await p.setString('solvedMap', jsonEncode(sEnc));
@@ -194,9 +206,13 @@ class _MainShellState extends State<MainShell> {
       MaterialPageRoute(
         builder: (_) => AvatarShopScreen(
           stars: _stars,
-          selectedId: _selectedAvatar,
-          unlockedIds: _unlockedAvatars,
-          onBuy: (item) {
+          selectedAvatar: _selectedAvatar,
+          selectedHat: _selectedHat,
+          selectedGlasses: _selectedGlasses,
+          selectedFrame: _selectedFrame,
+          unlockedAvatars: _unlockedAvatars,
+          unlockedGears: _unlockedGears,
+          onBuyAvatar: (item) {
             setState(() {
               _stars -= item.price;
               _unlockedAvatars.add(item.id);
@@ -204,8 +220,26 @@ class _MainShellState extends State<MainShell> {
             });
             _saveData();
           },
-          onSelect: (id) {
+          onSelectAvatar: (id) {
             setState(() => _selectedAvatar = id);
+            _saveData();
+          },
+          onBuyGear: (item) {
+            setState(() {
+              _stars -= item.price;
+              _unlockedGears.add(item.id);
+              if (item.slot == GearSlot.hat) _selectedHat = item.id;
+              if (item.slot == GearSlot.glasses) _selectedGlasses = item.id;
+              if (item.slot == GearSlot.frame) _selectedFrame = item.id;
+            });
+            _saveData();
+          },
+          onSelectGear: (slot, id) {
+            setState(() {
+              if (slot == GearSlot.hat) _selectedHat = id;
+              if (slot == GearSlot.glasses) _selectedGlasses = id;
+              if (slot == GearSlot.frame) _selectedFrame = id;
+            });
             _saveData();
           },
         ),
@@ -324,7 +358,13 @@ class _MainShellState extends State<MainShell> {
             children: [
               GestureDetector(
                 onTap: _openShop,
-                child: AvatarBadge(avatarId: _selectedAvatar, size: 64),
+                child: AvatarBadge(
+                  avatarId: _selectedAvatar,
+                  hatId: _selectedHat,
+                  glassesId: _selectedGlasses,
+                  frameId: _selectedFrame,
+                  size: 64,
+                ),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -408,7 +448,7 @@ class _MainShellState extends State<MainShell> {
             const SizedBox(width: 10),
             Expanded(
               child: _modeBtn(
-                '🛍️ İkon Dükkanı',
+                '🛍️ Avatar Pazarı',
                 const Color(0xFFF59E0B),
                 _openShop,
               ),
@@ -767,7 +807,11 @@ class _MainShellState extends State<MainShell> {
               _totalAnswered = 0;
               _totalSeconds = 0;
               _selectedAvatar = 'mascot';
+              _selectedHat = 'hat_none';
+              _selectedGlasses = 'gl_none';
+              _selectedFrame = 'fr_none';
               _unlockedAvatars = {'mascot'};
+              _unlockedGears = {'hat_none', 'gl_none', 'fr_none'};
               _solvedMap.clear();
               _catCorrect.clear();
               _catTotal.clear();
