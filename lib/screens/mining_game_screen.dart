@@ -288,7 +288,7 @@ class _MiningGameScreenState extends State<MiningGameScreen> {
     final totalMin = (leftMs / 60000).ceil();
     final h = totalMin ~/ 60;
     final m = totalMin % 60;
-    if (h > 0) return '$h saat $m dakika';
+    if (h > 0) return '$h saat$m dakika';
     return '$m dakika';
   }
 
@@ -473,44 +473,69 @@ class _TimedDiamondQuizScreenState extends State<_TimedDiamondQuizScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        QuizScreen(
-          title: '💎 Elmas Blok Sorusu',
-          questions: [widget.question],
-          soundEnabled: widget.soundEnabled,
-          onAnswered: (q, ok, chosen, sec) {
-            _answered = true;
-            _countdown?.cancel();
-            widget.onAnswered(q, ok, chosen, sec);
-          },
-        ),
-        Positioned(
-          top: MediaQuery.of(context).padding.top + 10,
-          right: 12,
-          child: IgnorePointer(
-            child: Material(
-              color: Colors.transparent,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: _left <= 10 ? const Color(0xFFEF4444) : const Color(0xFF0F172A),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: Colors.white54, width: 1.5),
-                ),
-                child: Text(
-                  '⏳ $_left sn',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w900,
-                    fontSize: 13,
+    final baseMq = MediaQuery.of(context);
+    return Scaffold(
+      backgroundColor: const Color(0xFF0F172A),
+      body: SafeArea(
+        child: Stack(
+          children: [
+            Center(
+              child: FittedBox(
+                fit: BoxFit.contain,
+                child: SizedBox(
+                  width: 520,
+                  height: 700,
+                  child: MediaQuery(
+                    data: baseMq.copyWith(
+                      size: const Size(520, 700),
+                      padding: EdgeInsets.zero,
+                      viewPadding: EdgeInsets.zero,
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(20),
+                      child: QuizScreen(
+                        title: '💎 Elmas Blok Sorusu',
+                        questions: [widget.question],
+                        soundEnabled: widget.soundEnabled,
+                        onAnswered: (q, ok, chosen, sec) {
+                          _answered = true;
+                          _countdown?.cancel();
+                          widget.onAnswered(q, ok, chosen, sec);
+                        },
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
+            Positioned(
+              top: 8,
+              right: 12,
+              child: IgnorePointer(
+                child: Material(
+                  color: Colors.transparent,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: _left <= 10 ? const Color(0xFFEF4444) : const Color(0xFF1E293B),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: Colors.white54, width: 1.5),
+                    ),
+                    child: Text(
+                      '⏳ $_left sn',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }
@@ -949,271 +974,4 @@ const String _threeJsWorldHtml = r'''
   });
   btnJump.addEventListener('touchend', e => { e.stopPropagation(); holdUp = false; });
 
-  btnDown.addEventListener('touchstart', e => { e.stopPropagation(); holdDown = true; });
-  btnDown.addEventListener('touchend', e => { e.stopPropagation(); holdDown = false; });
-
-  let lookTouchId = null, lastX = 0, lastY = 0;
-  renderer.domElement.addEventListener('touchstart', e => {
-    for (const t of e.changedTouches) {
-      if (lookTouchId === null) {
-        lookTouchId = t.identifier;
-        lastX = t.clientX;
-        lastY = t.clientY;
-      }
-    }
-  });
-  renderer.domElement.addEventListener('touchmove', e => {
-    for (const t of e.changedTouches) {
-      if (t.identifier === lookTouchId) {
-        const dx = t.clientX - lastX;
-        const dy = t.clientY - lastY;
-        lastX = t.clientX;
-        lastY = t.clientY;
-        player.yaw -= dx * 0.0052;
-        player.pitch = Math.max(-1.35, Math.min(1.35, player.pitch - dy * 0.0052));
-      }
-    }
-  });
-  renderer.domElement.addEventListener('touchend', e => {
-    for (const t of e.changedTouches) {
-      if (t.identifier === lookTouchId) lookTouchId = null;
-    }
-  });
-
-  let joyX = 0, joyY = 0, joyId = null;
-  const joyBase = document.getElementById('joyBase');
-  const joyKnob = document.getElementById('joyKnob');
-
-  joyBase.addEventListener('touchstart', e => {
-    e.stopPropagation();
-    const t = e.changedTouches[0];
-    joyId = t.identifier;
-    moveJoy(t);
-  });
-  joyBase.addEventListener('touchmove', e => {
-    e.stopPropagation();
-    for (const t of e.changedTouches) {
-      if (t.identifier === joyId) moveJoy(t);
-    }
-  });
-  joyBase.addEventListener('touchend', e => {
-    e.stopPropagation();
-    joyId = null; joyX = 0; joyY = 0;
-    joyKnob.style.left = '32px'; joyKnob.style.top = '32px';
-  });
-
-  function moveJoy(t) {
-    const r = joyBase.getBoundingClientRect();
-    const cx = r.left + r.width / 2;
-    const cy = r.top + r.height / 2;
-    let dx = t.clientX - cx;
-    let dy = t.clientY - cy;
-    const maxR = 34;
-    const d = Math.hypot(dx, dy);
-    if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
-    joyKnob.style.left = (32 + dx) + 'px';
-    joyKnob.style.top = (32 + dy) + 'px';
-    joyX = dx / maxR;
-    joyY = dy / maxR;
-  }
-
-  const raycaster = new THREE.Raycaster();
-  raycaster.far = 6.0;
-
-  function getTarget() {
-    raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-    const hits = raycaster.intersectObjects(meshes, false);
-    return hits.length > 0 ? hits[0] : null;
-  }
-
-  document.getElementById('btnBreak').addEventListener('touchstart', e => {
-    e.stopPropagation();
-    const hit = getTarget();
-    if (!hit) return;
-    const d = hit.object.userData;
-    if (d.type === 'bedrock' || d.type === 'water') return;
-
-    if (d.type === 'diamond') {
-      if (window.BilsemBridge) window.BilsemBridge.postMessage('diamond:' + d.key);
-      return;
-    }
-    if (d.type === 'gold') {
-      if (window.BilsemBridge) window.BilsemBridge.postMessage('gold');
-    }
-    spawnParticles(d.x, d.y, d.z, d.type);
-    setBlock(d.x, d.y, d.z, null, true);
-  });
-
-  document.getElementById('btnPlace').addEventListener('touchstart', e => {
-    e.stopPropagation();
-    const hit = getTarget();
-    if (!hit) return;
-    const d = hit.object.userData;
-    const n = hit.face.normal;
-    const nx = d.x + Math.round(n.x);
-    const ny = d.y + Math.round(n.y);
-    const nz = d.z + Math.round(n.z);
-
-    if (nx < 0 || nx >= WORLD_SIZE || nz < 0 || nz >= WORLD_SIZE || ny < 1 || ny > 16) return;
-    if (Math.abs((nx + 0.5) - player.x) < 0.7 && Math.abs((nz + 0.5) - player.z) < 0.7 &&
-        ny >= Math.floor(player.y) && ny <= Math.floor(player.y + 1.5)) return;
-
-    setBlock(nx, ny, nz, selectedType, true);
-  });
-
-  function isSolidAt(x, y, z) {
-    const t = worldData.get(keyOf(Math.floor(x), Math.floor(y), Math.floor(z)));
-    return t && t !== 'water' && t !== 'flower';
-  }
-
-  function collides(px, py, pz) {
-    const r = 0.28;
-    const pts = [[px - r, pz - r], [px + r, pz - r], [px - r, pz + r], [px + r, pz + r]];
-    for (const [cx, cz] of pts) {
-      if (isSolidAt(cx, py + 0.05, cz) || isSolidAt(cx, py + 0.9, cz) || isSolidAt(cx, py + 1.55, cz)) return true;
-    }
-    return false;
-  }
-
-  function surfaceY(x, z) {
-    for (let y = 14; y >= 0; y--) {
-      if (isSolidAt(x, y, z)) return y + 1;
-    }
-    return 4;
-  }
-
-  let timeOfDay = 0.2;
-  const daySky = new THREE.Color(0x7dd3fc);
-  const duskSky = new THREE.Color(0xf97316);
-  const nightSky = new THREE.Color(0x0f172a);
-
-  function animate() {
-    requestAnimationFrame(animate);
-
-    timeOfDay += 0.00045;
-    const sunAngle = timeOfDay;
-    const sunH = Math.sin(sunAngle);
-    sunMesh.position.set(WORLD_SIZE / 2 + Math.cos(sunAngle) * 32, sunH * 30 + 6, WORLD_SIZE / 2 - 12);
-    sun.position.copy(sunMesh.position);
-
-    if (sunH > 0.15) {
-      skyColor.copy(daySky);
-      amb.intensity = 0.8;
-      sun.intensity = 0.72;
-      starMat.opacity = 0;
-    } else if (sunH > -0.15) {
-      skyColor.copy(duskSky);
-      amb.intensity = 0.52;
-      sun.intensity = 0.35;
-      starMat.opacity = 0.35;
-    } else {
-      skyColor.copy(nightSky);
-      amb.intensity = 0.32;
-      sun.intensity = 0.1;
-      starMat.opacity = 0.9;
-    }
-    scene.background = skyColor;
-    scene.fog.color.copy(skyColor);
-
-    for (const c of clouds) {
-      c.position.x += 0.008;
-      if (c.position.x > WORLD_SIZE + 4) c.position.x = -4;
-    }
-
-    for (const a of animals) {
-      a.userData.timer--;
-      if (a.userData.timer <= 0) {
-        a.userData.dir = Math.random() * Math.PI * 2;
-        a.userData.timer = 60 + Math.random() * 100;
-      }
-      const ax = a.position.x + Math.sin(a.userData.dir) * 0.025;
-      const az = a.position.z + Math.cos(a.userData.dir) * 0.025;
-      if (ax > 2 && ax < WORLD_SIZE - 2 && az > 2 && az < WORLD_SIZE - 2) {
-        const sy = surfaceY(ax, az);
-        if (Math.abs(sy - a.position.y) <= 1.2) {
-          a.position.x = ax;
-          a.position.z = az;
-          a.position.y = sy;
-          a.rotation.y = a.userData.dir;
-        } else {
-          a.userData.dir += Math.PI;
-        }
-      } else {
-        a.userData.dir += Math.PI;
-      }
-    }
-
-    for (let i = particles.length - 1; i >= 0; i--) {
-      const p = particles[i];
-      p.position.x += p.userData.vx;
-      p.position.y += p.userData.vy;
-      p.position.z += p.userData.vz;
-      p.userData.vy -= 0.01;
-      p.userData.life--;
-      if (p.userData.life <= 0) {
-        scene.remove(p);
-        particles.splice(i, 1);
-      }
-    }
-
-    const speed = player.fly ? 0.13 : 0.09;
-    const fwdX = -Math.sin(player.yaw);
-    const fwdZ = -Math.cos(player.yaw);
-    const rightX = Math.cos(player.yaw);
-    const rightZ = -Math.sin(player.yaw);
-
-    const mx = (fwdX * (-joyY) + rightX * joyX) * speed;
-    const mz = (fwdZ * (-joyY) + rightZ * joyX) * speed;
-
-    const nx = Math.max(0.5, Math.min(WORLD_SIZE - 0.5, player.x + mx));
-    if (!collides(nx, player.y, player.z)) player.x = nx;
-
-    const nz = Math.max(0.5, Math.min(WORLD_SIZE - 0.5, player.z + mz));
-    if (!collides(player.x, player.y, nz)) player.z = nz;
-
-    if (player.fly) {
-      let fy = 0;
-      if (holdUp) fy = 0.12;
-      if (holdDown) fy = -0.12;
-      const ny = Math.max(1.5, Math.min(18, player.y + fy));
-      if (!collides(player.x, ny, player.z)) player.y = ny;
-    } else {
-      player.vy = Math.max(-0.35, player.vy - 0.012);
-      const ny = player.y + player.vy;
-      if (!collides(player.x, ny, player.z)) {
-        player.y = ny;
-        player.onGround = false;
-      } else {
-        if (player.vy < 0) player.onGround = true;
-        player.vy = 0;
-      }
-    }
-
-    camera.position.set(player.x, player.y + 1.48, player.z);
-    camera.rotation.order = 'YXZ';
-    camera.rotation.y = player.yaw;
-    camera.rotation.x = player.pitch;
-
-    const hit = getTarget();
-    if (hit) {
-      wire.visible = true;
-      wire.position.copy(hit.object.position);
-    } else {
-      wire.visible = false;
-    }
-
-    renderer.render(scene, camera);
-  }
-
-  window.addEventListener('resize', () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
-  });
-
-  animate();
-})();
-</script>
-</body>
-</html>
-''';
+  btnDown.addEventListener('touchstart', e => { e.stopPropagation(); holdDown
