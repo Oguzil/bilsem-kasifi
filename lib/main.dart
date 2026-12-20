@@ -74,6 +74,7 @@ class _MainShellState extends State<MainShell> {
   Set<String> _unlockedGears = {'hat_none', 'gl_none', 'fr_none'};
   Set<String> _claimedMapRewards = {};
   String _lastDailyChestDate = '';
+  String _lastDiscoverDate = '';
 
   final Map<String, Set<int>> _solvedMap = {};
   final Map<String, int> _catCorrect = {};
@@ -94,6 +95,44 @@ class _MainShellState extends State<MainShell> {
     final m = now.month.toString().padLeft(2, '0');
     final d = now.day.toString().padLeft(2, '0');
     return '${now.year}-$m-$d';
+  }
+
+  (String, String, QuestionCategory) _todayDiscoverCard() {
+    const cards = [
+      (
+        'Satır-Sütun Eleme',
+        'Matris sorularında önce satırda eksik şekli, sonra sütunda eksik rengi bulursan süreden kazanırsın.',
+        QuestionCategory.matrix,
+      ),
+      (
+        'Taban Haritası',
+        'Küp saymada kulelerin yüksekliğini karıştırmamak için her sütunu zihninde tabana indir.',
+        QuestionCategory.cubeCounting,
+      ),
+      (
+        'Ayna Ucu Kuralı',
+        'Simetride aynaya en yakın uç yansımada da en yakın kalır; yukarı-aşağı yönü değişmez.',
+        QuestionCategory.symmetry,
+      ),
+      (
+        'Yerine Koyma',
+        'Terazi sorularında ilk eşitliği ikinci terazideki sembolün yerine yazarak tek bilinmeyene in.',
+        QuestionCategory.balanceScale,
+      ),
+      (
+        'İki Ayrı Şerit',
+        'Domino dizilerinde üst ve alt noktaları tek bir taş gibi değil, iki ayrı örüntü gibi oku.',
+        QuestionCategory.domino,
+      ),
+      (
+        'Fark Miktarı',
+        'Sayı dizilerinde artış sabit değilse farkların dizisine (+1, +2, +3...) bak.',
+        QuestionCategory.numberSeries,
+      ),
+    ];
+    final now = DateTime.now();
+    final daySeed = now.year * 372 + now.month * 31 + now.day;
+    return cards[daySeed % cards.length];
   }
 
   int get _streakDays {
@@ -166,6 +205,7 @@ class _MainShellState extends State<MainShell> {
       _claimedMapRewards =
           (p.getStringList('claimedMapRewards') ?? []).toSet();
       _lastDailyChestDate = p.getString('lastDailyChestDate') ?? '';
+      _lastDiscoverDate = p.getString('lastDiscoverDate') ?? '';
 
       final solvedStr = p.getString('solvedMap');
       if (solvedStr != null) {
@@ -220,6 +260,7 @@ class _MainShellState extends State<MainShell> {
     await p.setStringList('unlockedGears', _unlockedGears.toList());
     await p.setStringList('claimedMapRewards', _claimedMapRewards.toList());
     await p.setString('lastDailyChestDate', _lastDailyChestDate);
+    await p.setString('lastDiscoverDate', _lastDiscoverDate);
     await p.setInt(_kWinStart, _cycleWindowStartMs);
     await p.setInt(_kCycleSolved, _cycleSolved);
 
@@ -348,6 +389,24 @@ class _MainShellState extends State<MainShell> {
       const SnackBar(
         content: Text(
           '🎁 Günlük Hazine Sandığı açıldı! +50 ⭐ kazandın!',
+          style: TextStyle(fontWeight: FontWeight.w900),
+        ),
+      ),
+    );
+  }
+
+  void _claimDiscoverBonus() {
+    final today = _todayKey();
+    if (_lastDiscoverDate == today) return;
+    setState(() {
+      _lastDiscoverDate = today;
+      _stars += 25;
+    });
+    _saveData();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          '🧭 Günlük Keşfet bonusu alındı! +25 ⭐ kazandın!',
           style: TextStyle(fontWeight: FontWeight.w900),
         ),
       ),
@@ -545,33 +604,131 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildMapTab() {
     final todayKey = _todayKey();
     final todayLog = _dailyLogs[todayKey];
     final todayTotal = todayLog?['total'] as int? ?? 0;
     final todayCorrect = todayLog?['correct'] as int? ?? 0;
+    final discover = _todayDiscoverCard();
+    final discoverClaimed = _lastDiscoverDate == todayKey;
 
+    return Column(
+      children: [
+        Container(
+          margin: const EdgeInsets.fromLTRB(14, 12, 14, 6),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFF4DC),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: const Color(0xFFD4A373), width: 2),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    '🧭 Günlük Keşfet Kartı',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFF582F0E),
+                    ),
+                  ),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF3C7),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      discover.$3.title,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFFB45309),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '${discover.$1}: ${discover.$2}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF334155),
+                  height: 1.35,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.tonal(
+                      onPressed: discoverClaimed ? null : _claimDiscoverBonus,
+                      child: Text(
+                        discoverClaimed ? 'Bonus Alındı ✓' : '+25 ⭐ Al',
+                        style: const TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w900),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF2D6A4F),
+                      ),
+                      onPressed: () => _startQuiz(
+                        title: 'Keşfet: ${discover.$3.title}',
+                        category: discover.$3,
+                        count: 5,
+                      ),
+                      child: const Text(
+                        '5 Soru Çöz',
+                        style: TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w900),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: TreasureMapScreen(
+            grade: _grade,
+            stars: _stars,
+            streakDays: _streakDays,
+            totalAnswered: _totalAnswered,
+            todayTotal: todayTotal,
+            todayCorrect: todayCorrect,
+            solvedCountOf: _totalSolvedAcrossGrades,
+            claimedRewards: _claimedMapRewards,
+            dailyChestClaimed: _lastDailyChestDate == todayKey,
+            onClaimIslandReward: _claimIslandReward,
+            onClaimDailyChest: _claimDailyChest,
+            onStartIslandQuiz: (title, cat, count) => _startQuiz(
+              title: title,
+              category: cat,
+              count: count,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final pages = [
       _buildHome(),
-      TreasureMapScreen(
-        grade: _grade,
-        stars: _stars,
-        streakDays: _streakDays,
-        totalAnswered: _totalAnswered,
-        todayTotal: todayTotal,
-        todayCorrect: todayCorrect,
-        solvedCountOf: _totalSolvedAcrossGrades,
-        claimedRewards: _claimedMapRewards,
-        dailyChestClaimed: _lastDailyChestDate == todayKey,
-        onClaimIslandReward: _claimIslandReward,
-        onClaimDailyChest: _claimDailyChest,
-        onStartIslandQuiz: (title, cat, count) => _startQuiz(
-          title: title,
-          category: cat,
-          count: count,
-        ),
-      ),
+      _buildMapTab(),
       _buildMistakes(),
       _buildBadges(),
       _buildParent(),
@@ -1753,6 +1910,7 @@ class _MainShellState extends State<MainShell> {
               _unlockedGears = {'hat_none', 'gl_none', 'fr_none'};
               _claimedMapRewards.clear();
               _lastDailyChestDate = '';
+              _lastDiscoverDate = '';
               _solvedMap.clear();
               _catCorrect.clear();
               _catTotal.clear();
