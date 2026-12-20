@@ -36,6 +36,9 @@ class _MiningGameScreenState extends State<MiningGameScreen> {
   static const int _maxPlaySec = 10 * 60; // 10 dakika
   static const int _cooldownMs = 3 * 60 * 60 * 1000; // 3 saat
   static const int _requiredQuestions = 40;
+  static const int _maxPickaxe = 20;
+  static const int _timedCheckIntervalSec = 120; // Her 2 dakikada bir zorunlu soru
+
   static const String _kRemSec = 'mine3d_remaining_sec';
   static const String _kWinStart = 'mine3d_window_start_ms';
   static const String _kCycleSolved = 'mine3d_cycle_solved';
@@ -53,6 +56,8 @@ class _MiningGameScreenState extends State<MiningGameScreen> {
   int _windowStartMs = 0;
   int _sessionStars = 0;
   int _diamondsFound = 0;
+  int _pickaxe = _maxPickaxe;
+  int _secSinceCheck = 0;
   String _savedEditsJson = '{}';
 
   Timer? _timer;
@@ -185,11 +190,21 @@ class _MiningGameScreenState extends State<MiningGameScreen> {
 
     setState(() {
       _remainingSec = max(0, _remainingSec - 1);
+      _secSinceCheck++;
       if (_remainingSec == 0) {
         _locked = true;
         _persistTimer();
       }
     });
+
+    if (!_locked && _secSinceCheck >= _timedCheckIntervalSec && _remainingSec > 10) {
+      _secSinceCheck = 0;
+      _openGameQuiz(
+        title: '⚡ Zamanlı Bilgi Kontrolü',
+        reason: 'timed',
+      );
+      return;
+    }
 
     _saveCounter++;
     if (_saveCounter >= 5) {
@@ -207,23 +222,48 @@ class _MiningGameScreenState extends State<MiningGameScreen> {
       return;
     }
 
-    if (_locked || _needsQuestions) return;
+    if (_locked || _needsQuestions || _pausedForQuiz) return;
 
     if (message == 'gold') {
       HapticFeedback.mediumImpact();
       setState(() => _sessionStars += 5);
       widget.onEarnStars(5);
       _showToast('🪙 Altın Cevheri! +5 ⭐ kazandın!');
+      _consumePickaxe();
+      return;
+    }
+
+    if (message == 'action') {
+      _consumePickaxe();
       return;
     }
 
     if (message.startsWith('diamond:')) {
       final key = message.substring(8);
-      await _openDiamondQuiz(key);
+      await _openGameQuiz(
+        title: '💎 Gizli Elmas Buldun!',
+        reason: 'diamond',
+        blockKey: key,
+      );
     }
   }
 
-  Future<void> _openDiamondQuiz(String blockKey) async {
+  void _consumePickaxe() {
+    setState(() => _pickaxe = max(0, _pickaxe - 1));
+    if (_pickaxe <= 0) {
+      _openGameQuiz(
+        title: '⛏️ Kazmanı Bile!',
+        reason: 'pickaxe',
+      );
+    }
+  }
+
+  Future<void> _openGameQuiz({
+    required String title,
+    required String reason,
+    String? blockKey,
+  }) async {
+    if (_pausedForQuiz || _locked) return;
     HapticFeedback.heavyImpact();
     _pausedForQuiz = true;
     await _persistTimer();
@@ -238,7 +278,8 @@ class _MiningGameScreenState extends State<MiningGameScreen> {
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => _TimedDiamondQuizScreen(
+        builder: (_) => _TimedGameQuizScreen(
+          title: title,
           question: q,
           soundEnabled: widget.soundEnabled,
           limitSeconds: 30,
@@ -254,13 +295,22 @@ class _MiningGameScreenState extends State<MiningGameScreen> {
     if (!mounted) return;
     _pausedForQuiz = false;
 
-    await _webController.runJavaScript("window.confirmRemoveBlock('$blockKey');");
+    if (blockKey != null) {
+      await _webController.runJavaScript("window.confirmRemoveBlock('$blockKey');");
+    }
 
     setState(() {
-      _diamondsFound++;
+      if (reason == 'pickaxe') {
+        _pickaxe = _maxPickaxe;
+      }
+      if (reason == 'diamond') {
+        _diamondsFound++;
+      }
+
       if (okAns) {
-        _sessionStars += 25;
-        widget.onEarnStars(25);
+        final bonus = reason == 'diamond' ? 25 : 10;
+        _sessionStars += bonus;
+        widget.onEarnStars(bonus);
       } else {
         _remainingSec = max(0, _remainingSec - 30);
         if (_remainingSec == 0) {
@@ -272,7 +322,13 @@ class _MiningGameScreenState extends State<MiningGameScreen> {
     await _persistTimer();
 
     if (okAns) {
-      _showToast('💎 Elmas Bloğu Kırıldı! +25 ⭐ Bonus!');
+      if (reason == 'diamond') {
+        _showToast('💎 Gizli Elmas Çıkarıldı! +25 ⭐ Bonus!');
+      } else if (reason == 'pickaxe') {
+        _showToast('⛏️ Kazman Bilendi (20/20)! +10 ⭐');
+      } else {
+        _showToast('⚡ Bilgi Kontrolü Başarılı! +10 ⭐');
+      }
     } else if (timedOut) {
       _showToast('⏰ 30 saniye doldu! Oyun sürenden -30 sn ceza kesildi.');
     } else {
@@ -285,7 +341,7 @@ class _MiningGameScreenState extends State<MiningGameScreen> {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        duration: const Duration(milliseconds: 1400),
+        duration: const Duration(milliseconds: 1500),
         content: Text(text, style: const TextStyle(fontWeight: FontWeight.w800)),
       ),
     );
@@ -486,6 +542,18 @@ class _MiningGameScreenState extends State<MiningGameScreen> {
                 const SizedBox(width: 6),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: _pickaxe <= 4 ? const Color(0xFFF97316) : Colors.black54,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    '⛏️ $_pickaxe/$_maxPickaxe',
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(12)),
                   child: Text(
                     '💎 $_diamondsFound',
@@ -510,7 +578,8 @@ class _MiningGameScreenState extends State<MiningGameScreen> {
   }
 }
 
-class _TimedDiamondQuizScreen extends StatefulWidget {
+class _TimedGameQuizScreen extends StatefulWidget {
+  final String title;
   final BilsemQuestion question;
   final bool soundEnabled;
   final int limitSeconds;
@@ -522,7 +591,8 @@ class _TimedDiamondQuizScreen extends StatefulWidget {
     int elapsedSeconds,
   ) onAnswered;
 
-  const _TimedDiamondQuizScreen({
+  const _TimedGameQuizScreen({
+    required this.title,
     required this.question,
     required this.soundEnabled,
     required this.limitSeconds,
@@ -531,10 +601,10 @@ class _TimedDiamondQuizScreen extends StatefulWidget {
   });
 
   @override
-  State<_TimedDiamondQuizScreen> createState() => _TimedDiamondQuizScreenState();
+  State<_TimedGameQuizScreen> createState() => _TimedGameQuizScreenState();
 }
 
-class _TimedDiamondQuizScreenState extends State<_TimedDiamondQuizScreen> {
+class _TimedGameQuizScreenState extends State<_TimedGameQuizScreen> {
   late int _left;
   bool _answered = false;
   Timer? _countdown;
@@ -584,7 +654,7 @@ class _TimedDiamondQuizScreenState extends State<_TimedDiamondQuizScreen> {
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(20),
                       child: QuizScreen(
-                        title: '💎 Elmas Blok Sorusu',
+                        title: widget.title,
                         questions: [widget.question],
                         soundEnabled: widget.soundEnabled,
                         onAnswered: (q, ok, chosen, sec) {
@@ -898,9 +968,7 @@ const String _threeJsWorldHtml = r'''
 
         if (h > WATER_LEVEL) {
           const r = hash2(x, z);
-          if (r < 0.012 && !edits.hasOwnProperty(keyOf(x, h + 1, z))) {
-            addMeshToChunk(list, x, h + 1, z, 'diamond');
-          } else if (biome === 'forest' && r > 0.965) {
+          if (biome === 'forest' && r > 0.965) {
             for (let ty = 1; ty <= 3; ty++) {
               if (!edits.hasOwnProperty(keyOf(x, h + ty, z))) addMeshToChunk(list, x, h + ty, z, 'wood');
             }
@@ -1002,8 +1070,7 @@ const String _threeJsWorldHtml = r'''
 
   window.confirmRemoveBlock = function(k) {
     const [x, y, z] = k.split(',').map(Number);
-    const m = blocks.get(k);
-    if (m) spawnParticles(x, y, z, m.userData.type);
+    spawnParticles(x, y, z, 'diamond');
     setBlock(x, y, z, null, true);
   };
 
@@ -1121,19 +1188,27 @@ const String _threeJsWorldHtml = r'''
     return hits.length > 0 ? hits[0] : null;
   }
 
+  const hiddenDiamondTypes = new Set(['grass', 'dirt', 'stone', 'sand', 'snow', 'wood']);
+
   document.getElementById('btnBreak').addEventListener('touchstart', e => {
     e.stopPropagation();
     const hit = getTarget();
     if (!hit) return;
     const d = hit.object.userData;
     if (d.type === 'bedrock' || d.type === 'water') return;
-    if (d.type === 'diamond') {
+
+    // Doğal blokların içine gizlenmiş sürpriz elmas kontrolü (%8 şans)
+    const isNatural = !edits.hasOwnProperty(d.key);
+    if (isNatural && hiddenDiamondTypes.has(d.type) && Math.random() < 0.08) {
       if (window.BilsemBridge) window.BilsemBridge.postMessage('diamond:' + d.key);
       return;
     }
-    if (d.type === 'gold' && window.BilsemBridge) window.BilsemBridge.postMessage('gold');
+
     spawnParticles(d.x, d.y, d.z, d.type);
     setBlock(d.x, d.y, d.z, null, true);
+    if (window.BilsemBridge) {
+      window.BilsemBridge.postMessage(d.type === 'gold' ? 'gold' : 'action');
+    }
   });
 
   document.getElementById('btnPlace').addEventListener('touchstart', e => {
@@ -1147,6 +1222,7 @@ const String _threeJsWorldHtml = r'''
     if (Math.abs((nx + 0.5) - player.x) < 0.7 && Math.abs((nz + 0.5) - player.z) < 0.7 &&
         ny >= Math.floor(player.y) && ny <= Math.floor(player.y + 1.5)) return;
     setBlock(nx, ny, nz, selectedType, true);
+    if (window.BilsemBridge) window.BilsemBridge.postMessage('action');
   });
 
   function isSolidAt(x, y, z) {
