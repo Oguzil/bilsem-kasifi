@@ -22,8 +22,6 @@ class QuestionEngine {
     return Random().nextInt(poolSizePerGroup);
   }
 
-  /// Testteki soru sırasına göre kolaydan zora (%40 Kolay, %40 Orta, %20 Zor)
-  /// daha önce çözülmemiş bir soru ID'si seçer.
   static int pickUnsolvedForSlot({
     required Set<int> solvedIds,
     required int slotIndex,
@@ -36,13 +34,13 @@ class QuestionEngine {
     int start, end;
     if (slotIndex < easyCount) {
       start = 0;
-      end = 400; // %40 Kolay (Seviye 1-2)
+      end = 400;
     } else if (slotIndex < easyCount + medCount) {
       start = 400;
-      end = 800; // %40 Orta (Seviye 3)
+      end = 800;
     } else {
       start = 800;
-      end = poolSizePerGroup; // %20 Zor (Seviye 4-5)
+      end = poolSizePerGroup;
     }
 
     for (int i = start; i < end; i++) {
@@ -51,7 +49,6 @@ class QuestionEngine {
       }
     }
 
-    // Seçilen bant tamamen bittiyse havuzdaki diğer çözülmemiş sorulardan al
     for (int i = 0; i < poolSizePerGroup; i++) {
       if (!solvedIds.contains(i) && !(excludeIds?.contains(i) ?? false)) {
         return i;
@@ -104,6 +101,18 @@ class QuestionEngine {
         return _buildNumberSeries(grade, questionId, level, rng);
       case QuestionCategory.cubeCounting:
         return _buildCubeCounting(grade, questionId, level, rng);
+      case QuestionCategory.topView:
+        return _buildTopView(grade, questionId, level, rng);
+      case QuestionCategory.balanceScale:
+        return _buildBalanceScale(grade, questionId, level, rng);
+      case QuestionCategory.analogy:
+        return _buildAnalogy(grade, questionId, level, rng);
+      case QuestionCategory.rotation:
+        return _buildRotation(grade, questionId, level, rng);
+      case QuestionCategory.shadow:
+        return _buildShadow(grade, questionId, level, rng);
+      case QuestionCategory.domino:
+        return _buildDomino(grade, questionId, level, rng);
       case QuestionCategory.memory:
         return _buildMemory(grade, questionId, level, rng);
       case QuestionCategory.cipher:
@@ -149,15 +158,14 @@ class QuestionEngine {
       hint: 'Şekil, renk ve dönme yönünü ayrı ayrı takip et.',
       explanation: 'Şekil her $sPer, renk her $cPer adımda bir tekrar ediyor.',
       solutionSteps: [
-        '1. Adım: Şekiller her $sPer adımda bir başa dönüyor; 6. sıradaki şekil 1 + (5 % $sPer). şekille aynı.',
+        '1. Adım: Şekiller her $sPer adımda bir başa dönüyor.',
         '2. Adım: Renkler her $cPer adımda bir tekrar ediyor.',
         if (rotStep > 0) '3. Adım: Her adımda şekil saat yönünde ${rotStep * 45}° dönüyor.',
-        if (level >= 3) '4. Adım: Doluluk ve nokta sayısı sırayla değişerek doğru şıkkı veriyor.',
       ],
     );
   }
 
-  // 2) MATRİS (Seviye 1-2: 3x3, Seviye 3-4: 4x4, Seviye 5: 5x5)
+  // 2) MATRİS
   static BilsemQuestion _buildMatrix(int grade, int qId, int level, Random rng) {
     final shapes = List<ShapeType>.from(ShapeType.values)..shuffle(rng);
     final colors = List<Color>.from(_palette)..shuffle(rng);
@@ -202,10 +210,9 @@ class QuestionEngine {
       hint: 'Her satırda ve sütunda $dim farklı şekil ve renk dengeli dağılıyor.',
       explanation: '$dim×$dim tabloda her satır ve sütunda şekil-renk kayması var.',
       solutionSteps: [
-        '1. Adım: Son satıra bak; diğer satırlarda bulunan $dim şekilden eksik olanı belirle.',
+        '1. Adım: Son satırda eksik olan şekli belirle.',
         '2. Adım: Son satırda eksik olan rengi bul.',
-        '3. Adım: Soldan sağa her sütunda dönme açısı ${rotCol * 45}° artıyor.',
-        if (level >= 3) '4. Adım: Doluluk ve nokta kuralını uygulayınca tek doğru şık kalıyor.',
+        '3. Adım: Dönme açısı her sütunda ${rotCol * 45}° artıyor.',
       ],
     );
   }
@@ -277,8 +284,7 @@ class QuestionEngine {
       explanation: 'Üç şekil aynı özelliklere sahipken seçilen şekil kuralı bozuyor.',
       solutionSteps: [
         '1. Adım: Dört şıkkın şekil, renk ve iç doluluğunu karşılaştır.',
-        '2. Adım: Üç şekil sadece 90° döndürülmüş aynı şekildir.',
-        '3. Adım: Doğru şıkta doluluk, 45° eğiklik veya nokta sayısı diğer üçünden farklıdır.',
+        '2. Adım: Üç şekil aynı özellikte, biri kuralı bozuyor.',
       ],
     );
   }
@@ -316,7 +322,7 @@ class QuestionEngine {
       for (int i = 0; i < 6; i++) {
         seq.add(i.isEven ? s + (i ~/ 2) * d1 : (s + 24) - (i ~/ 2) * d2);
       }
-      rule = 'Tek sıralar +$d1 artarken çift sıralar -$d2 azalıyor (ikili dizi).';
+      rule = 'Tek sıralar +$d1 artarken çift sıralar -$d2 azalıyor.';
     } else {
       final k = (qId % 3) + 1;
       int v = (qId % 4) + 2;
@@ -348,12 +354,12 @@ class QuestionEngine {
       gridColumns: grid.length,
       options: optVals.map((v) => VisualItem(text: '$v', color: color)).toList(),
       correctIndex: optVals.indexOf(ans),
-      hint: 'Komşu sayılar arasındaki farka ve birer atlayarak oluşan dizilere bak.',
+      hint: 'Komşu sayılar arasındaki farka bak.',
       explanation: rule,
       solutionSteps: [
         '1. Adım: Verilen sayılar: ${shown.join(', ')}.',
         '2. Adım: Kural: $rule',
-        '3. Adım: Kuralı son sayıya (${shown.last}) uyguladığımızda cevap $ans olur.',
+        '3. Adım: Son sayıya uygulayınca cevap $ans olur.',
       ],
     );
   }
@@ -393,14 +399,316 @@ class QuestionEngine {
       hint: 'Yüksek kulelerin altında gizlenen destek küplerini unutma!',
       explanation: 'Tüm sütunların yükseklikleri toplandığında $total küp çıkar.',
       solutionSteps: [
-        '1. Adım: Yapıyı yukarıdan bakıyormuş gibi sütun sütun say.',
-        '2. Adım: Havada duran küp olamayacağı için her kulenin altında tabana kadar küp vardır.',
-        '3. Adım: Tüm sütunlardaki küplerin toplamı $total adettir.',
+        '1. Adım: Yapıyı sütun sütun say.',
+        '2. Adım: Alttaki görünmeyen destek küplerini de ekle.',
+        '3. Adım: Toplam $total küp vardır.',
       ],
     );
   }
 
-  // 6) GÖRSEL HAFIZA
+  // 6) ÜSTTEN BAKIŞ (KUŞBAKIŞI)
+  static BilsemQuestion _buildTopView(int grade, int qId, int level, Random rng) {
+    final dim = level <= 2 ? 2 : 3;
+    final grid = List.generate(dim, (_) => List.filled(dim, 0));
+    int filledCells = 0;
+
+    for (int r = 0; r < dim; r++) {
+      for (int c = 0; c < dim; c++) {
+        if (rng.nextDouble() < 0.58) {
+          grid[r][c] = rng.nextInt(3) + 1;
+          filledCells++;
+        }
+      }
+    }
+    if (filledCells == 0) grid[0][0] = 2;
+    if (filledCells == dim * dim) grid[dim - 1][dim - 1] = 0;
+
+    final color = _palette[qId % _palette.length];
+    final ansGrid = List.generate(dim, (r) => List.generate(dim, (c) => grid[r][c] > 0));
+    final ansItem = VisualItem(topViewGrid: ansGrid, color: color);
+
+    final optMap = <String, VisualItem>{ansItem.signature: ansItem};
+    int tries = 0;
+    while (optMap.length < 4 && tries < 40) {
+      tries++;
+      final copy = List.generate(dim, (r) => List<bool>.from(ansGrid[r]));
+      final rr = rng.nextInt(dim);
+      final cc = rng.nextInt(dim);
+      copy[rr][cc] = !copy[rr][cc];
+      if (tries > 15) {
+        final rr2 = rng.nextInt(dim);
+        final cc2 = rng.nextInt(dim);
+        copy[rr2][cc2] = !copy[rr2][cc2];
+      }
+      final cand = VisualItem(topViewGrid: copy, color: color);
+      optMap[cand.signature] = cand;
+    }
+
+    final list = optMap.values.toList()..shuffle(rng);
+
+    return BilsemQuestion(
+      id: qId,
+      grade: grade,
+      category: QuestionCategory.topView,
+      level: level,
+      prompt: 'Bu 3D küp yapısına TAM ÜSTTEN (kuşbakışı) bakınca hangisi görünür?',
+      gridItems: [VisualItem(cubeGrid: grid, color: color)],
+      gridColumns: 1,
+      options: list,
+      correctIndex: list.indexWhere((e) => e.signature == ansItem.signature),
+      hint: 'Küplerin yüksekliği değil, hangi karelerde küp olduğu önemlidir!',
+      explanation: 'Üstten bakıldığında küp bulunan her sütun dolu kare, boş yerler beyaz görünür.',
+      solutionSteps: [
+        '1. Adım: Kulelerin yüksekliğini göz ardı et, sadece tabanda küp olan yerlere odaklan.',
+        '2. Adım: Hangi köşe ve kenarların boş kaldığını tespit et.',
+        '3. Adım: Boş ve dolu karelerin yerleşimine uyan tek kuşbakışı planı seç.',
+      ],
+    );
+  }
+
+  // 7) TERAZİ & DENGE
+  static BilsemQuestion _buildBalanceScale(int grade, int qId, int level, Random rng) {
+    const syms = ['🍎', '⭐', '🔷', '🍋', '🍒', '💎'];
+    final picked = List<String>.from(syms)..shuffle(rng);
+    final a = picked[0]; // birim = 1
+    final b = picked[1]; // birim = wB
+    final c = picked[2]; // birim = wC
+
+    final wB = level <= 2 ? 2 : (rng.nextInt(2) + 2); // 2 veya 3
+    final wC = wB + (level <= 2 ? 1 : 2); // 3, 4 veya 5
+
+    String rep(String s, int n) => List.filled(n, s).join('');
+    final scale1 = VisualItem(scaleSides: [b, rep(a, wB)]);
+    final scale2 = VisualItem(scaleSides: [c, '$b + ${rep(a, wC - wB)}']);
+    final scale3 = VisualItem(scaleSides: [c, '?']);
+
+    final ansText = rep(a, wC);
+    final wrongSet = <String>{ansText};
+    for (final d in ([-2, -1, 1, 2, 3]..shuffle(rng))) {
+      if (wrongSet.length == 4) break;
+      if (wC + d >= 1 && wC + d <= 7) wrongSet.add(rep(a, wC + d));
+    }
+    final opts = wrongSet.toList()..shuffle(rng);
+    final color = const Color(0xFFD97706);
+
+    return BilsemQuestion(
+      id: qId,
+      grade: grade,
+      category: QuestionCategory.balanceScale,
+      level: level,
+      prompt: 'Teraziler dengededir. Son terazide ? yerine hangisi gelmelidir?',
+      gridItems: [scale1, scale2, scale3],
+      gridColumns: 1,
+      options: opts.map((t) => VisualItem(text: t, color: color)).toList(),
+      correctIndex: opts.indexOf(ansText),
+      hint: 'İlk terazideki eşitliği ikinci terazide yerine koy!',
+      explanation: '1 $b = $wB $a olduğuna göre 1 $c = $wC $a ağırlığındadır.',
+      solutionSteps: [
+        '1. Adım: İlk teraziden 1 $b = $wB adet $a olduğunu görüyoruz.',
+        '2. Adım: İkinci terazide $b yerine $wB adet $a koyarsak toplam $wC adet $a olur.',
+        '3. Adım: Yani 1 $c = $ansText dengesini sağlar.',
+      ],
+    );
+  }
+
+  // 8) ANALOJİ (ŞEKİL BENZETME)
+  static BilsemQuestion _buildAnalogy(int grade, int qId, int level, Random rng) {
+    final shapes = List<ShapeType>.from(ShapeType.values)..shuffle(rng);
+    final colors = List<Color>.from(_palette)..shuffle(rng);
+
+    final s1 = shapes[0], s2 = shapes[1];
+    final c1 = colors[0], c2 = colors[1];
+    final rot1 = rng.nextInt(4) * 2;
+    final rotDelta = level <= 2 ? 2 : 4;
+    final toggleFill = level >= 2;
+
+    final itemA = VisualItem(shape: s1, color: c1, rotationSteps: rot1, filled: true);
+    final itemB = VisualItem(
+      shape: s1,
+      color: c2,
+      rotationSteps: (rot1 + rotDelta) % 8,
+      filled: !toggleFill,
+    );
+
+    final itemC = VisualItem(shape: s2, color: c1, rotationSteps: rot1, filled: true);
+    final answer = VisualItem(
+      shape: s2,
+      color: c2,
+      rotationSteps: (rot1 + rotDelta) % 8,
+      filled: !toggleFill,
+    );
+
+    final opts = _makeOptions(answer, level, rng, shapes, colors);
+
+    return BilsemQuestion(
+      id: qId,
+      grade: grade,
+      category: QuestionCategory.analogy,
+      level: level,
+      prompt: 'Üst satırdaki değişim kuralını alt satıra uygula! ? yerine hangisi gelir?',
+      gridItems: [
+        itemA,
+        const VisualItem(text: '➔', color: Color(0xFF9333EA)),
+        itemB,
+        itemC,
+        const VisualItem(text: '➔', color: Color(0xFF9333EA)),
+        const VisualItem(isMissing: true),
+      ],
+      gridColumns: 3,
+      options: opts.$1,
+      correctIndex: opts.$2,
+      hint: 'Üstteki şeklin rengi, içi ve yönü nasıl değiştiyse alttakine de aynısını yap!',
+      explanation: 'Aynı dönüşüm kuralı (renk, dönme ve doluluk) ikinci şekle uygulanır.',
+      solutionSteps: [
+        '1. Adım: Üst satırda şekil aynı kalıyor, rengi değişiyor ve ${rotDelta * 45}° dönüyor.',
+        if (toggleFill) '2. Adım: Şeklin içi dolu iken boş hale geliyor.',
+        '3. Adım: Aynı kuralları alt satırdaki şekle uyguladığımızda doğru şık bulunur.',
+      ],
+    );
+  }
+
+  // 9) DÖNDÜRME (ZİHİNSEL ÇEVİRME)
+  static BilsemQuestion _buildRotation(int grade, int qId, int level, Random rng) {
+    final cols = List<Color>.from(_palette)..shuffle(rng);
+    final c0 = cols[0], c1 = cols[1], c2 = cols[2], c3 = cols[3];
+    // [TL, TR, BL, BR]
+    final orig = [c0, c1, c2, c3];
+    final cw90 = [c2, c0, c3, c1];
+    final rot180 = [c3, c2, c1, c0];
+    final ccw90 = [c1, c3, c0, c2];
+
+    final is180 = level >= 4 && qId.isOdd;
+    final isCcw = level >= 3 && !is180 && qId.isEven;
+    final ansCols = is180 ? rot180 : (isCcw ? ccw90 : cw90);
+    final dirText = is180
+        ? '180° (yarım tur)'
+        : (isCcw ? 'saat yönünün tersine 90°' : 'saat yönünde 90°');
+
+    final answer = VisualItem(quadColors: ansCols);
+    final list = [
+      VisualItem(quadColors: cw90),
+      VisualItem(quadColors: rot180),
+      VisualItem(quadColors: ccw90),
+      VisualItem(quadColors: [c0, c2, c1, c3]),
+    ]..shuffle(rng);
+
+    return BilsemQuestion(
+      id: qId,
+      grade: grade,
+      category: QuestionCategory.rotation,
+      level: level,
+      prompt: 'Bu renkli blok $dirText döndürülürse hangisi gibi görünür?',
+      gridItems: [VisualItem(quadColors: orig)],
+      gridColumns: 1,
+      options: list,
+      correctIndex: list.indexWhere((e) => e.signature == answer.signature),
+      hint: 'Tek bir köşedeki rengi gözünle takip et; nereye gittiğini hemen bulursun!',
+      explanation: 'Blok $dirText döndürüldüğünde her köşe yeni konumuna geçer.',
+      solutionSteps: [
+        '1. Adım: Sadece sol üst köşedeki rengi takip et.',
+        '2. Adım: $dirText döndüğünde bu rengin geldiği köşeyi bul.',
+        '3. Adım: Diğer köşeleri kontrol ederek doğru şıkkı kesinleştir.',
+      ],
+    );
+  }
+
+  // 10) GÖLGE / SİLUET BULMA
+  static BilsemQuestion _buildShadow(int grade, int qId, int level, Random rng) {
+    final asym = [ShapeType.arrow, ShapeType.triangle, ShapeType.star, ShapeType.diamond];
+    final shape = asym[qId % asym.length];
+    final color = _palette[qId % _palette.length];
+    final rot = rng.nextInt(8);
+
+    final silhouette = VisualItem(
+      shape: shape,
+      color: const Color(0xFF1E293B),
+      rotationSteps: rot,
+      isSilhouette: true,
+    );
+
+    final answer = VisualItem(
+      shape: shape,
+      color: color,
+      rotationSteps: rot,
+      filled: true,
+    );
+
+    final opts = _makeOptions(answer, level, rng, asym, _palette);
+
+    return BilsemQuestion(
+      id: qId,
+      grade: grade,
+      category: QuestionCategory.shadow,
+      level: level,
+      prompt: 'Bu siyah gölge (siluet) aşağıdaki şekillerden hangisine aittir?',
+      gridItems: [silhouette],
+      gridColumns: 1,
+      options: opts.$1,
+      correctIndex: opts.$2,
+      hint: 'Gölgenin sivri uçlarının hangi yöne baktığına dikkat et!',
+      explanation: 'Gölge ile şeklin hem türü hem de duruş açısı birebir aynı olmalıdır.',
+      solutionSteps: [
+        '1. Adım: Gölgenin hangi şekil olduğunu belirle.',
+        '2. Adım: Sivri ucun baktığı açıyı şıklarla karşılaştır.',
+        '3. Adım: Birebir örtüşen tek şıkkı işaretle.',
+      ],
+    );
+  }
+
+  // 11) DOMİNO MANTIĞI
+  static BilsemQuestion _buildDomino(int grade, int qId, int level, Random rng) {
+    final color = const Color(0xFFE11D48);
+    final startTop = rng.nextInt(3) + 1;
+    final startBot = rng.nextInt(3) + 1;
+    final stepTop = 1;
+    final stepBot = level <= 2 ? 1 : (qId.isEven ? 1 : -1);
+
+    final items = <VisualItem>[];
+    for (int i = 0; i < 3; i++) {
+      final t = ((startTop + i * stepTop - 1) % 6) + 1;
+      final b = ((startBot + i * stepBot - 1 + 6) % 6) + 1;
+      items.add(VisualItem(dominoDots: [t, b], color: color));
+    }
+    items.add(const VisualItem(isMissing: true));
+
+    final ansTop = ((startTop + 3 * stepTop - 1) % 6) + 1;
+    final ansBot = ((startBot + 3 * stepBot - 1 + 6) % 6) + 1;
+    final answer = VisualItem(dominoDots: [ansTop, ansBot], color: color);
+
+    final optMap = <String, VisualItem>{answer.signature: answer};
+    final cands = [
+      VisualItem(dominoDots: [(ansTop % 6) + 1, ansBot], color: color),
+      VisualItem(dominoDots: [ansTop, (ansBot % 6) + 1], color: color),
+      VisualItem(dominoDots: [ansBot, ansTop], color: color),
+      VisualItem(dominoDots: [((ansTop + 1) % 6) + 1, ((ansBot + 1) % 6) + 1], color: color),
+    ];
+    for (final c in cands) {
+      if (optMap.length == 4) break;
+      optMap[c.signature] = c;
+    }
+    final list = optMap.values.toList()..shuffle(rng);
+
+    return BilsemQuestion(
+      id: qId,
+      grade: grade,
+      category: QuestionCategory.domino,
+      level: level,
+      prompt: 'Domino taşlarındaki kurala göre ? yerine hangi taş gelmelidir?',
+      gridItems: items,
+      gridColumns: 4,
+      options: list,
+      correctIndex: list.indexWhere((e) => e.signature == answer.signature),
+      hint: 'Üstteki noktaları kendi arasında, alttaki noktaları kendi arasında say!',
+      explanation: 'Üst kısım +$stepTop, alt kısım ${stepBot > 0 ? "+$stepBot" : "$stepBot"} değişerek ilerler.',
+      solutionSteps: [
+        '1. Adım: Sadece domino taşlarının üst yarısındaki noktaları takip et: sıradaki $ansTop.',
+        '2. Adım: Şimdi alt yarısındaki noktaları takip et: sıradaki $ansBot.',
+        '3. Adım: Üstü $ansTop, altı $ansBot olan domino taşı doğru cevaptır.',
+      ],
+    );
+  }
+
+  // 12) GÖRSEL HAFIZA
   static BilsemQuestion _buildMemory(int grade, int qId, int level, Random rng) {
     final shapes = List<ShapeType>.from(ShapeType.values)..shuffle(rng);
     final colors = List<Color>.from(_palette)..shuffle(rng);
@@ -434,13 +742,13 @@ class QuestionEngine {
       explanation: 'Gösterilen dizide ${target + 1}. sıradaki şekil doğru cevaptı.',
       solutionSteps: [
         '1. Adım: Dizide toplam $count şekil gösterildi.',
-        '2. Adım: Soldan sağa sayıldığında ${target + 1}. sıradaki şeklin rengi, türü ve yönü doğru şıkla eşleşir.',
+        '2. Adım: Soldan sağa ${target + 1}. sıradaki şekil doğru şıkla eşleşir.',
       ],
       isMemoryType: true,
     );
   }
 
-  // 7) ŞİFRELEME (KODLAMA)
+  // 13) ŞİFRELEME
   static BilsemQuestion _buildCipher(int grade, int qId, int level, Random rng) {
     const syms = ['▲', '●', '■', '★', '◆', '⬢'];
     final picked = List<String>.from(syms)..shuffle(rng);
@@ -483,16 +791,16 @@ class QuestionEngine {
       options: optList.map((t) => VisualItem(text: t, color: color)).toList(),
       correctIndex: optList.indexOf(ansText),
       hint: 'Her sembol her satırda aynı rakamı temsil eder.',
-      explanation: 'Sembollerin rakam karşılıklarını yerine koyduğumuzda şifre $ansText olur.',
+      explanation: 'Sembollerin rakam karşılıkları birleştirilince $ansText olur.',
       solutionSteps: [
-        '1. Adım: İlk iki satırdaki sembol-rakam eşleşmelerini çıkar.',
+        '1. Adım: İlk iki satırdan sembol-rakam eşleşmelerini çıkar.',
         '2. Adım: ${qIdx.map((i) => '${picked[i]}=${digits[i]}').join(', ')}.',
-        '3. Adım: Rakamları sırayla birleştirince cevap $ansText çıkar.',
+        '3. Adım: Cevap $ansText çıkar.',
       ],
     );
   }
 
-  // 8) AYNA & SİMETRİ
+  // 14) AYNA & SİMETRİ
   static BilsemQuestion _buildSymmetry(int grade, int qId, int level, Random rng) {
     final dirs = [ShapeType.arrow, ShapeType.triangle, ShapeType.star];
     final shape = dirs[qId % dirs.length];
@@ -533,14 +841,13 @@ class QuestionEngine {
       hint: 'Aynada sağ ve sol tersine döner, yukarı ve aşağı aynı kalır!',
       explanation: 'Dikey ayna eksenine göre yatay yansıma alındığında sağ-sol yer değiştirir.',
       solutionSteps: [
-        '1. Adım: Dikey ayna çizgisine en yakın uç, yansımada da çizgiye en yakın kalır.',
-        '2. Adım: Şeklin sağa bakan kısmı sola, sola bakan kısmı sağa döner.',
-        '3. Adım: Renk, doluluk ve nokta sayısı değişmeden doğru yansıma bulunur.',
+        '1. Adım: Ayna çizgisine en yakın uç yansımada da en yakın kalır.',
+        '2. Adım: Sağ-sol yönleri tersine döner.',
       ],
     );
   }
 
-  // 9) BÜTÜN–PARÇA (2x2 RENKLİ KARO TAMAMLAMA)
+  // 15) BÜTÜN–PARÇA
   static BilsemQuestion _buildWholePart(int grade, int qId, int level, Random rng) {
     final cols = List<Color>.from(_palette)..shuffle(rng);
     final cA = cols[0], cB = cols[1], cC = cols[2], cD = cols[3];
@@ -571,9 +878,8 @@ class QuestionEngine {
       hint: 'Eksik parçanın üstündeki ve solundaki kenar renklerinin devamına bak!',
       explanation: 'Desen hem yatay hem dikey eksende simetrik olarak tamamlanır.',
       solutionSteps: [
-        '1. Adım: Sol alt parçanın sağ kenarındaki renkler, eksik parçanın sol kenarıyla eşleşir.',
-        '2. Adım: Sağ üst parçanın alt kenarındaki renkler, eksik parçanın üst kenarıyla eşleşir.',
-        '3. Adım: 4 rengi köşelere doğru yerleştirdiğimizde tek doğru parça ortaya çıkar.',
+        '1. Adım: Sol alt parçanın sağ kenarı, eksik parçanın sol kenarıyla eşleşir.',
+        '2. Adım: Sağ üst parçanın alt kenarı, eksik parçanın üst kenarıyla eşleşir.',
       ],
     );
   }
@@ -601,6 +907,14 @@ class QuestionEngine {
         shape: answer.shape,
         color: answer.color,
         rotationSteps: (answer.rotationSteps + (level >= 4 ? 1 : 2)) % 8,
+        filled: answer.filled,
+        count: answer.count,
+        flipX: answer.flipX,
+      ),
+      VisualItem(
+        shape: answer.shape,
+        color: answer.color,
+        rotationSteps: (answer.rotationSteps + 4) % 8,
         filled: answer.filled,
         count: answer.count,
         flipX: answer.flipX,
