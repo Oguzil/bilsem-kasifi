@@ -27,6 +27,8 @@ class QuestionEngine {
     required int slotIndex,
     required int totalCount,
     Set<int>? excludeIds,
+    int? categoryAccuracy,
+    int categoryTotalAnswered = 0,
   }) {
     final easyCount = (totalCount * 0.40).round();
     final medCount = (totalCount * 0.40).round();
@@ -41,6 +43,19 @@ class QuestionEngine {
     } else {
       start = 800;
       end = poolSizePerGroup;
+    }
+
+    // Kategori bazlı adaptif kaydırma (en az 5 cevap sonrası devreye girer)
+    if (categoryAccuracy != null && categoryTotalAnswered >= 5) {
+      if (categoryAccuracy < 55) {
+        final lowBand = slotIndex < (totalCount * 0.70).round();
+        start = lowBand ? 0 : 400;
+        end = lowBand ? 400 : 800;
+      } else if (categoryAccuracy >= 85) {
+        final midBand = slotIndex < (totalCount * 0.30).round();
+        start = midBand ? 400 : 800;
+        end = midBand ? 800 : poolSizePerGroup;
+      }
     }
 
     for (int i = start; i < end; i++) {
@@ -366,7 +381,7 @@ class QuestionEngine {
     for (int r = 0; r < dim; r++) {
       for (int c = 0; c < dim; c++) {
         final isFrontEdge = (r == dim - 1 || c == dim - 1);
-        final maxAllowed = isFrontEdge ? 2 : (level >= 3 ? 2 : 2);
+        final maxAllowed = isFrontEdge ? 2 : 2;
         final h = (r == 0 && c == 0)
             ? (rng.nextInt(2) + 2)
             : (rng.nextDouble() < 0.72 ? rng.nextInt(maxAllowed) + 1 : 0);
