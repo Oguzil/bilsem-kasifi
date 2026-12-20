@@ -28,7 +28,7 @@ jobs:
           rm -rf lib pubspec.yaml
           cp -r /tmp/src/lib /tmp/src/assets /tmp/src/pubspec.yaml /tmp/src/icon.* .
           sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' android/app/src/main/AndroidManifest.xml
-          sed -i 's/android:label="[^"]*"/android:label="Bilsem Kaşifi"/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/android:label="[^"]*"/android:label="Bilsem İncisi"/' android/app/src/main/AndroidManifest.xml
 
       - name: İkonu uygula ve APK derle
         run: |
