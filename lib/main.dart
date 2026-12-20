@@ -69,9 +69,16 @@ class _MainShellState extends State<MainShell> {
   int _totalSeconds = 0;
   bool _soundEnabled = true;
 
+  String _playerName = '';
+  String _playerGender = ''; // 'girl' | 'boy'
+  String? _speechBubble;
+  bool _onboardingShown = false;
+
   int _cycleSolved = 0;
   int _cycleWindowStartMs = 0;
   String _activeTestTitle = 'Derinlik Çalışması';
+  int _sessionAnswered = 0;
+  int _sessionCorrect = 0;
 
   String _selectedAvatar = 'mascot';
   String _selectedHat = 'hat_none';
@@ -94,6 +101,9 @@ class _MainShellState extends State<MainShell> {
     super.initState();
     _loadData();
   }
+
+  String get _displayName =>
+      _playerName.trim().isEmpty ? 'Kaşif' : _playerName.trim();
 
   String _key(int grade, QuestionCategory cat) => '${grade}_${cat.index}';
 
@@ -194,6 +204,8 @@ class _MainShellState extends State<MainShell> {
     final p = await SharedPreferences.getInstance();
     await _syncGameCycle(p);
     setState(() {
+      _playerName = p.getString('playerName') ?? '';
+      _playerGender = p.getString('playerGender') ?? '';
       _grade = p.getInt('grade') ?? 1;
       _stars = p.getInt('stars') ?? 0;
       _totalCorrect = p.getInt('totalCorrect') ?? 0;
@@ -249,10 +261,24 @@ class _MainShellState extends State<MainShell> {
             .toList();
       }
     });
+
+    if (_playerName.trim().isEmpty || _playerGender.isEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_onboardingShown) {
+          _openOnboardingDialog();
+        }
+      });
+    } else {
+      setState(() {
+        _speechBubble = 'Hazırsan $_displayName, yeni bir inci dalışına çıkalım!';
+      });
+    }
   }
 
   Future<void> _saveData() async {
     final p = await SharedPreferences.getInstance();
+    await p.setString('playerName', _playerName);
+    await p.setString('playerGender', _playerGender);
     await p.setInt('grade', _grade);
     await p.setInt('stars', _stars);
     await p.setInt('totalCorrect', _totalCorrect);
@@ -279,6 +305,95 @@ class _MainShellState extends State<MainShell> {
     await p.setString(
       'mistakes',
       jsonEncode(_mistakes.map((e) => e.toJson()).toList()),
+    );
+  }
+
+  Future<void> _openOnboardingDialog() async {
+    _onboardingShown = true;
+    final controller = TextEditingController(text: _playerName);
+    String tempGender = _playerGender.isEmpty ? 'girl' : _playerGender;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => AlertDialog(
+          backgroundColor: const Color(0xFF0A2E44),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          title: const Text(
+            '🦪 Bilsem İncisi\'ne Hoş Geldin',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Sana nasıl seslenelim ve resifte hangi avatarlar görünsün?',
+                style: TextStyle(color: Color(0xFFBAE6FD), fontSize: 13),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: controller,
+                style: const TextStyle(color: Colors.white),
+                decoration: InputDecoration(
+                  hintText: 'İsmin (ör. Derin, Ege)',
+                  hintStyle: const TextStyle(color: Colors.white54),
+                  filled: true,
+                  fillColor: const Color(0xFF061B2B),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: ChoiceChip(
+                      label: const Text('👧 Kız'),
+                      selected: tempGender == 'girl',
+                      onSelected: (_) => setModalState(() => tempGender = 'girl'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ChoiceChip(
+                      label: const Text('👦 Erkek'),
+                      selected: tempGender == 'boy',
+                      onSelected: (_) => setModalState(() => tempGender = 'boy'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () {
+                final name = controller.text.trim();
+                setState(() {
+                  _playerName = name.isEmpty ? 'Kaşif' : name;
+                  _playerGender = tempGender;
+                  if (_selectedAvatar == 'mascot') {
+                    _selectedAvatar = tempGender == 'boy'
+                        ? 'boy_deep_diver'
+                        : 'girl_pearl_diver';
+                    _unlockedAvatars.add(_selectedAvatar);
+                  }
+                  _speechBubble =
+                      'Hoş geldin $_displayName! İnciler seni bekliyor.';
+                });
+                _saveData();
+                Navigator.pop(ctx);
+              },
+              child: const Text('Dalışa Başla'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -363,7 +478,10 @@ class _MainShellState extends State<MainShell> {
   }
 
   void _earnBonusStars(int amount) {
-    setState(() => _stars += amount);
+    setState(() {
+      _stars += amount;
+      _speechBubble = 'Harika $_displayName! +$amount İnci daha topladın.';
+    });
     _saveData();
   }
 
@@ -372,6 +490,7 @@ class _MainShellState extends State<MainShell> {
     setState(() {
       _claimedMapRewards.add(rewardId);
       _stars += amount;
+      _speechBubble = 'Resif sandığı açıldı $_displayName! +$amount İnci!';
     });
     _saveData();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -390,6 +509,7 @@ class _MainShellState extends State<MainShell> {
     setState(() {
       _lastDailyChestDate = today;
       _stars += 50;
+      _speechBubble = 'Günlük sandık senin $_displayName! +50 İnci!';
     });
     _saveData();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -408,6 +528,7 @@ class _MainShellState extends State<MainShell> {
     setState(() {
       _lastDiscoverDate = today;
       _stars += 25;
+      _speechBubble = 'Keşfet incisi cepte $_displayName! +25 İnci!';
     });
     _saveData();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -434,6 +555,7 @@ class _MainShellState extends State<MainShell> {
 
     setState(() {
       _totalAnswered++;
+      _sessionAnswered++;
       _totalSeconds += elapsedSec;
       _catTotal[k] = (_catTotal[k] ?? 0) + 1;
       _solvedMap.putIfAbsent(k, () => <int>{}).add(q.id);
@@ -470,6 +592,7 @@ class _MainShellState extends State<MainShell> {
 
       if (isCorrect) {
         _totalCorrect++;
+        _sessionCorrect++;
         _stars += 10;
         _catCorrect[k] = (_catCorrect[k] ?? 0) + 1;
         _mistakes.removeWhere((m) =>
@@ -497,6 +620,17 @@ class _MainShellState extends State<MainShell> {
     if (cycleReset) {
       SharedPreferences.getInstance().then((p) => p.setInt(_kRemSec, 10 * 60));
     }
+  }
+
+  void _updateSpeechAfterQuiz() {
+    if (_sessionAnswered == 0) return;
+    final ratio = _sessionCorrect / _sessionAnswered;
+    final msg = ratio >= 0.85
+        ? 'Aferin inci $_displayName, bu sınavda mükemmeldin!'
+        : ratio >= 0.6
+            ? 'Güzel dalıştı $_displayName, inciler birikiyor!'
+            : 'Harika çabaydı $_displayName, Hata Defteri\'ne bir göz atalım.';
+    setState(() => _speechBubble = msg);
   }
 
   void _openShop() {
@@ -548,6 +682,8 @@ class _MainShellState extends State<MainShell> {
 
   Future<void> _openMiningGame() async {
     _activeTestTitle = '⛏️ Derinlik Madeni';
+    _sessionAnswered = 0;
+    _sessionCorrect = 0;
     await Navigator.push(
       context,
       MaterialPageRoute(
@@ -560,18 +696,21 @@ class _MainShellState extends State<MainShell> {
         ),
       ),
     );
+    _updateSpeechAfterQuiz();
     final p = await SharedPreferences.getInstance();
     await _syncGameCycle(p);
     if (mounted) setState(() {});
   }
 
-  void _startQuiz({
+  Future<void> _startQuiz({
     required String title,
     QuestionCategory? category,
     int count = 10,
     bool isExamMode = false,
-  }) {
+  }) async {
     _activeTestTitle = title;
+    _sessionAnswered = 0;
+    _sessionCorrect = 0;
     final questions = <BilsemQuestion>[];
     final usedByCat = <int, Set<int>>{};
 
@@ -597,7 +736,7 @@ class _MainShellState extends State<MainShell> {
       );
     }
 
-    Navigator.push(
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => QuizScreen(
@@ -609,6 +748,7 @@ class _MainShellState extends State<MainShell> {
         ),
       ),
     );
+    _updateSpeechAfterQuiz();
   }
 
   Widget _oceanBackdrop({
@@ -968,7 +1108,6 @@ class _MainShellState extends State<MainShell> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 18),
       children: [
-        // ÜST SUALTI BANNER
         ClipRRect(
           borderRadius: BorderRadius.circular(26),
           child: Container(
@@ -1058,13 +1197,14 @@ class _MainShellState extends State<MainShell> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
-                                  '🦪 Bilsem İncisi',
-                                  style: TextStyle(
+                                Text(
+                                  '🦪 Bilsem İncisi • $_displayName',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
                                     color: Color(0xFFF8FAFC),
-                                    fontSize: 19.5,
+                                    fontSize: 18.5,
                                     fontWeight: FontWeight.w900,
-                                    letterSpacing: 0.2,
                                   ),
                                 ),
                                 const SizedBox(height: 3),
@@ -1073,7 +1213,9 @@ class _MainShellState extends State<MainShell> {
                                       MainAxisAlignment.spaceBetween,
                                   children: [
                                     Text(
-                                      'Derinlik Seviyesi $explorerLevel',
+                                      _playerGender == 'boy'
+                                          ? 'Erkek Dalgıç • Sv. $explorerLevel'
+                                          : 'Kız Dalgıç • Sv. $explorerLevel',
                                       style: const TextStyle(
                                         color: Color(0xFFBAE6FD),
                                         fontSize: 12,
@@ -1107,6 +1249,36 @@ class _MainShellState extends State<MainShell> {
                           ),
                         ],
                       ),
+                      if (_speechBubble != null) ...[
+                        const SizedBox(height: 10),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withAlpha(65),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                                color: const Color(0xFFFDE68A).withAlpha(90)),
+                          ),
+                          child: Row(
+                            children: [
+                              const Text('💬', style: TextStyle(fontSize: 14)),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  _speechBubble!,
+                                  style: const TextStyle(
+                                    color: Color(0xFFFEF9C3),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -1115,8 +1287,6 @@ class _MainShellState extends State<MainShell> {
           ),
         ),
         const SizedBox(height: 10),
-
-        // SINIF SEÇİCİ (OKYANUS KAPSÜLÜ)
         Container(
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
@@ -1162,8 +1332,6 @@ class _MainShellState extends State<MainShell> {
           ),
         ),
         const SizedBox(height: 10),
-
-        // GÜNLÜK İNCİ KARMASI KARTI
         ClipRRect(
           borderRadius: BorderRadius.circular(22),
           child: Container(
@@ -1273,8 +1441,6 @@ class _MainShellState extends State<MainShell> {
           ),
         ),
         const SizedBox(height: 10),
-
-        // 3'LÜ AKSİYON ŞERİDİ
         Row(
           children: [
             Expanded(
@@ -1322,7 +1488,6 @@ class _MainShellState extends State<MainShell> {
           ],
         ),
         const SizedBox(height: 15),
-
         const Center(
           child: Text(
             '✨ 15 RESİF MACERASI ✨',
@@ -1335,8 +1500,6 @@ class _MainShellState extends State<MainShell> {
           ),
         ),
         const SizedBox(height: 9),
-
-        // 15 KATEGORİ KARTI
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -1823,6 +1986,41 @@ class _MainShellState extends State<MainShell> {
               fontSize: 19, fontWeight: FontWeight.w900, color: Colors.white),
         ),
         const SizedBox(height: 12),
+        _panelCard(
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Dalgıç: $_displayName',
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 14),
+                    ),
+                    Text(
+                      _playerGender == 'boy'
+                          ? 'Profil: Erkek Avatarlar'
+                          : 'Profil: Kız Avatarlar',
+                      style: const TextStyle(
+                          color: Color(0xFFBAE6FD), fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              OutlinedButton(
+                onPressed: () {
+                  _onboardingShown = false;
+                  _openOnboardingDialog();
+                },
+                child: const Text('İsim / Seçim'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
         Row(
           children: [
             Expanded(child: _statCard('Genel Başarı', '%$acc')),
@@ -2149,6 +2347,10 @@ class _MainShellState extends State<MainShell> {
             final p = await SharedPreferences.getInstance();
             await p.clear();
             setState(() {
+              _playerName = '';
+              _playerGender = '';
+              _speechBubble = null;
+              _onboardingShown = false;
               _stars = 0;
               _totalCorrect = 0;
               _totalAnswered = 0;
@@ -2170,6 +2372,7 @@ class _MainShellState extends State<MainShell> {
               _dailyLogs.clear();
               _mistakes.clear();
             });
+            _openOnboardingDialog();
           },
         ),
       ],
