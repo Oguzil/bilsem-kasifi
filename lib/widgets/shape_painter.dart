@@ -57,6 +57,151 @@ class VisualItemWidget extends StatelessWidget {
       );
     }
 
+    if (item.topViewGrid != null) {
+      final g = item.topViewGrid!;
+      return Container(
+        width: size,
+        height: size,
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF8FAFC),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: Colors.black26, width: 1.5),
+        ),
+        child: Column(
+          children: List.generate(g.length, (r) {
+            return Expanded(
+              child: Row(
+                children: List.generate(g[r].length, (c) {
+                  final filled = g[r][c];
+                  return Expanded(
+                    child: Container(
+                      margin: const EdgeInsets.all(1.5),
+                      decoration: BoxDecoration(
+                        color: filled ? item.color : Colors.white,
+                        borderRadius: BorderRadius.circular(3),
+                        border: Border.all(
+                          color: filled
+                              ? Color.lerp(item.color, Colors.black, 0.25)!
+                              : Colors.black12,
+                          width: 1,
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ),
+            );
+          }),
+        ),
+      );
+    }
+
+    if (item.dominoDots != null && item.dominoDots!.length == 2) {
+      return Container(
+        width: size * 0.72,
+        height: size,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: const Color(0xFF1E293B), width: 2.2),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withAlpha(25),
+              blurRadius: 4,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Column(
+          children: [
+            Expanded(
+              child: CustomPaint(
+                size: Size.infinite,
+                painter: _DominoHalfPainter(item.dominoDots![0], item.color),
+              ),
+            ),
+            Container(height: 2, color: const Color(0xFF1E293B)),
+            Expanded(
+              child: CustomPaint(
+                size: Size.infinite,
+                painter: _DominoHalfPainter(item.dominoDots![1], item.color),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (item.scaleSides != null && item.scaleSides!.length == 2) {
+      return Container(
+        width: size * 1.45,
+        height: size,
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFFBEB),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFF59E0B), width: 1.8),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 2),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0xFFD97706)),
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        item.scaleSides![0],
+                        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+                      ),
+                    ),
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 4),
+                  child: Text('⚖️', style: TextStyle(fontSize: 16)),
+                ),
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 2),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0xFFD97706)),
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        item.scaleSides![1],
+                        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 3),
+            Container(
+              height: 4,
+              width: size * 0.9,
+              decoration: BoxDecoration(
+                color: const Color(0xFFB45309),
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     if (item.quadColors != null && item.quadColors!.length == 4) {
       return Container(
         width: size,
@@ -93,7 +238,7 @@ class VisualItemWidget extends StatelessWidget {
       return Container(
         width: size,
         height: size,
-                decoration: BoxDecoration(
+        decoration: BoxDecoration(
           color: item.color.withAlpha(25),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: item.color.withAlpha(115), width: 1.8),
@@ -123,6 +268,63 @@ class VisualItemWidget extends StatelessWidget {
       child: CustomPaint(painter: _ShapePainter(item)),
     );
   }
+}
+
+class _DominoHalfPainter extends CustomPainter {
+  final int dots;
+  final Color color;
+  _DominoHalfPainter(this.dots, this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (dots <= 0) return;
+    final p = Paint()..color = color;
+    final r = min(size.width, size.height) * 0.13;
+    final cx = size.width / 2;
+    final cy = size.height / 2;
+    final dx = size.width * 0.26;
+    final dy = size.height * 0.26;
+
+    final pts = <Offset>[];
+    if (dots == 1) {
+      pts.add(Offset(cx, cy));
+    } else if (dots == 2) {
+      pts.addAll([Offset(cx - dx, cy - dy), Offset(cx + dx, cy + dy)]);
+    } else if (dots == 3) {
+      pts.addAll([Offset(cx - dx, cy - dy), Offset(cx, cy), Offset(cx + dx, cy + dy)]);
+    } else if (dots == 4) {
+      pts.addAll([
+        Offset(cx - dx, cy - dy),
+        Offset(cx + dx, cy - dy),
+        Offset(cx - dx, cy + dy),
+        Offset(cx + dx, cy + dy),
+      ]);
+    } else if (dots == 5) {
+      pts.addAll([
+        Offset(cx - dx, cy - dy),
+        Offset(cx + dx, cy - dy),
+        Offset(cx, cy),
+        Offset(cx - dx, cy + dy),
+        Offset(cx + dx, cy + dy),
+      ]);
+    } else {
+      pts.addAll([
+        Offset(cx - dx, cy - dy),
+        Offset(cx + dx, cy - dy),
+        Offset(cx - dx, cy),
+        Offset(cx + dx, cy),
+        Offset(cx - dx, cy + dy),
+        Offset(cx + dx, cy + dy),
+      ]);
+    }
+    for (final o in pts) {
+      canvas.drawCircle(o, r, p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DominoHalfPainter old) =>
+      old.dots != dots || old.color != color;
 }
 
 class _MirrorLinePainter extends CustomPainter {
@@ -158,6 +360,15 @@ class _ShapePainter extends CustomPainter {
     canvas.rotate(item.rotationSteps * (pi / 4));
 
     final path = _buildPath(item.shape ?? ShapeType.circle, radius);
+    if (item.isSilhouette) {
+      final silPaint = Paint()
+        ..color = const Color(0xFF1E293B)
+        ..style = PaintingStyle.fill;
+      canvas.drawPath(path, silPaint);
+      canvas.restore();
+      return;
+    }
+
     canvas.drawShadow(path, Colors.black.withAlpha(40), 3, false);
 
     final fillPaint = Paint()
@@ -252,8 +463,9 @@ class _ShapePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _ShapePainter oldDelegate) =>
-      oldDelegate.item.signature !=item.signature;
-  }
+      oldDelegate.item.signature != item.signature;
+}
+
 class _IsometricCubePainter extends CustomPainter {
   final List<List<int>> grid;
   final Color baseColor;
