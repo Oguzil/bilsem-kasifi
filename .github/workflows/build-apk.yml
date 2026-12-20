@@ -23,10 +23,10 @@ jobs:
       - name: Android projesini oluştur ve kodları yerleştir
         run: |
           mkdir -p /tmp/src
-          cp -r lib pubspec.yaml icon.* /tmp/src/
+          cp -r lib assets pubspec.yaml icon.* /tmp/src/
           flutter create --platforms=android --org com.bilsem.kasifi --project-name bilsem_kasifi .
           rm -rf lib pubspec.yaml
-          cp -r /tmp/src/lib /tmp/src/pubspec.yaml /tmp/src/icon.* .
+          cp -r /tmp/src/lib /tmp/src/assets /tmp/src/pubspec.yaml /tmp/src/icon.* .
           sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' android/app/src/main/AndroidManifest.xml
           sed -i 's/android:label="[^"]*"/android:label="Bilsem Kaşifi"/' android/app/src/main/AndroidManifest.xml
 
