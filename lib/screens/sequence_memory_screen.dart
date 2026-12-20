@@ -185,7 +185,7 @@ class _SequenceMemoryScreenState extends State<SequenceMemoryScreen> {
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
-                          '⏱️ ${_secondsLeft} sn',
+                          '⏱️ $_secondsLeft sn',
                           style: const TextStyle(
                             fontWeight: FontWeight.w900,
                             color: Color(0xFFB45309),
@@ -235,7 +235,8 @@ class _SequenceMemoryScreenState extends State<SequenceMemoryScreen> {
                 else
                   Column(
                     children: List.generate(_targetOrder.length, (i) {
-                      final val = i < _pickedOrder.length ? _pickedOrder[i] : null;
+                      final val =
+                          i < _pickedOrder.length ? _pickedOrder[i] : null;
                       return Container(
                         width: double.infinity,
                         margin: const EdgeInsets.only(bottom: 8),
@@ -253,7 +254,7 @@ class _SequenceMemoryScreenState extends State<SequenceMemoryScreen> {
                           ),
                         ),
                         child: Text(
-                          '${i + 1}. ${val ?? "?"}',
+                          '${i + 1}.${val ?? "?"}',
                           style: const TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w800,
