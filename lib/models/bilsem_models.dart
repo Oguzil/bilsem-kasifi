@@ -6,6 +6,12 @@ enum QuestionCategory {
   oddOneOut,
   numberSeries,
   cubeCounting,
+  topView,
+  balanceScale,
+  analogy,
+  rotation,
+  shadow,
+  domino,
   memory,
   cipher,
   symmetry,
@@ -25,6 +31,18 @@ extension CategoryMeta on QuestionCategory {
         return 'Sayı Dizileri';
       case QuestionCategory.cubeCounting:
         return 'Küp Sayma';
+      case QuestionCategory.topView:
+        return 'Üstten Bakış';
+      case QuestionCategory.balanceScale:
+        return 'Terazi & Denge';
+      case QuestionCategory.analogy:
+        return 'Analoji';
+      case QuestionCategory.rotation:
+        return 'Döndürme';
+      case QuestionCategory.shadow:
+        return 'Gölge Bulma';
+      case QuestionCategory.domino:
+        return 'Domino Mantığı';
       case QuestionCategory.memory:
         return 'Görsel Hafıza';
       case QuestionCategory.cipher:
@@ -48,6 +66,18 @@ extension CategoryMeta on QuestionCategory {
         return const Color(0xFFE8F5E9);
       case QuestionCategory.cubeCounting:
         return const Color(0xFFFFF3E0);
+      case QuestionCategory.topView:
+        return const Color(0xFFE0F2FE);
+      case QuestionCategory.balanceScale:
+        return const Color(0xFFFEF3C7);
+      case QuestionCategory.analogy:
+        return const Color(0xFFF3E8FF);
+      case QuestionCategory.rotation:
+        return const Color(0xFFCCFBF1);
+      case QuestionCategory.shadow:
+        return const Color(0xFFF1F5F9);
+      case QuestionCategory.domino:
+        return const Color(0xFFFFE4E6);
       case QuestionCategory.memory:
         return const Color(0xFFE0F7FA);
       case QuestionCategory.cipher:
@@ -71,6 +101,18 @@ extension CategoryMeta on QuestionCategory {
         return const Color(0xFF2ECC71);
       case QuestionCategory.cubeCounting:
         return const Color(0xFFFF9F1C);
+      case QuestionCategory.topView:
+        return const Color(0xFF0284C7);
+      case QuestionCategory.balanceScale:
+        return const Color(0xFFD97706);
+      case QuestionCategory.analogy:
+        return const Color(0xFF9333EA);
+      case QuestionCategory.rotation:
+        return const Color(0xFF0D9488);
+      case QuestionCategory.shadow:
+        return const Color(0xFF334155);
+      case QuestionCategory.domino:
+        return const Color(0xFFE11D48);
       case QuestionCategory.memory:
         return const Color(0xFF00B4D8);
       case QuestionCategory.cipher:
@@ -95,8 +137,12 @@ class VisualItem {
   final bool isMissing;
   final bool isMirrorLine;
   final bool flipX;
+  final bool isSilhouette;
   final List<List<int>>? cubeGrid;
-  final List<Color>? quadColors; // Bütün-Parça (2x2 renkli karo)
+  final List<List<bool>>? topViewGrid;
+  final List<Color>? quadColors;
+  final List<int>? dominoDots;
+  final List<String>? scaleSides;
 
   const VisualItem({
     this.shape,
@@ -108,8 +154,12 @@ class VisualItem {
     this.isMissing = false,
     this.isMirrorLine = false,
     this.flipX = false,
+    this.isSilhouette = false,
     this.cubeGrid,
+    this.topViewGrid,
     this.quadColors,
+    this.dominoDots,
+    this.scaleSides,
   });
 
   int get _visualRotation {
@@ -127,7 +177,7 @@ class VisualItem {
   }
 
   String get signature =>
-      '${shape?.index}-${color.value}-$_visualRotation-$filled-$count-$flipX-$text-${cubeGrid?.toString()}-${quadColors?.map((c) => c.value).join(',')}';
+      '${shape?.index}-${color.value}-$_visualRotation-$filled-$count-$flipX-$isSilhouette-$text-${cubeGrid?.toString()}-${topViewGrid?.toString()}-${quadColors?.map((c) => c.value).join(',')}-${dominoDots?.join(',')}-${scaleSides?.join('|')}';
 }
 
 class BilsemQuestion {
@@ -138,12 +188,12 @@ class BilsemQuestion {
   final String prompt;
   final List<VisualItem> gridItems;
   final int gridColumns;
-  final bool isMatrixGrid; // Tablette gerçek 3x3 / 2x2 tablo çizimi için
+  final bool isMatrixGrid;
   final List<VisualItem> options;
   final int correctIndex;
   final String hint;
   final String explanation;
-  final List<String> solutionSteps; // Adım adım çözüm ekranı için
+  final List<String> solutionSteps;
   final bool isMemoryType;
 
   const BilsemQuestion({
