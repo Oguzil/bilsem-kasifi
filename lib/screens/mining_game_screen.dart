@@ -35,16 +35,20 @@ class MiningGameScreen extends StatefulWidget {
 class _MiningGameScreenState extends State<MiningGameScreen> {
   static const int _maxPlaySec = 10 * 60; // 10 dakika
   static const int _cooldownMs = 3 * 60 * 60 * 1000; // 3 saat
+  static const int _requiredQuestions = 40;
   static const String _kRemSec = 'mine3d_remaining_sec';
   static const String _kWinStart = 'mine3d_window_start_ms';
+  static const String _kCycleSolved = 'mine3d_cycle_solved';
   static const String _kWorldEdits = 'mine3d_world_edits_v3';
 
   final Random _rng = Random();
   late final WebViewController _webController;
 
   bool _loading = true;
+  bool _needsQuestions = false;
   bool _locked = false;
   bool _pausedForQuiz = false;
+  int _cycleSolved = 0;
   int _remainingSec = _maxPlaySec;
   int _windowStartMs = 0;
   int _sessionStars = 0;
@@ -57,7 +61,6 @@ class _MiningGameScreenState extends State<MiningGameScreen> {
   @override
   void initState() {
     super.initState();
-    _enterLandscape();
     _webController = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(const Color(0xFF7DD3FC))
@@ -108,24 +111,33 @@ class _MiningGameScreenState extends State<MiningGameScreen> {
     final now = DateTime.now().millisecondsSinceEpoch;
     int start = p.getInt(_kWinStart) ?? 0;
     int rem = p.getInt(_kRemSec) ?? _maxPlaySec;
+    int solved = p.getInt(_kCycleSolved) ?? 0;
     _savedEditsJson = p.getString(_kWorldEdits) ?? '{}';
 
     if (start == 0 || (now - start) >= _cooldownMs) {
       start = now;
       rem = _maxPlaySec;
+      solved = 0;
       await p.setInt(_kWinStart, start);
       await p.setInt(_kRemSec, rem);
+      await p.setInt(_kCycleSolved, 0);
     }
 
     if (!mounted) return;
+    final needsQ = solved < _requiredQuestions;
+    final timeUp = rem <= 0;
+
     setState(() {
       _windowStartMs = start;
+      _cycleSolved = solved;
       _remainingSec = rem.clamp(0, _maxPlaySec);
-      _locked = _remainingSec <= 0;
+      _needsQuestions = needsQ;
+      _locked = timeUp;
       _loading = false;
     });
 
-    if (!_locked) {
+    if (!needsQ && !timeUp) {
+      _enterLandscape();
       await _webController.loadHtmlString(
         _threeJsWorldHtml,
         baseUrl: 'https://localhost',
@@ -151,19 +163,20 @@ class _MiningGameScreenState extends State<MiningGameScreen> {
       setState(() {
         _windowStartMs = now;
         _remainingSec = _maxPlaySec;
-        if (_locked) {
-          _locked = false;
-          _webController.loadHtmlString(
-            _threeJsWorldHtml,
-            baseUrl: 'https://localhost',
-          );
-        }
+        _cycleSolved = 0;
+        _needsQuestions = true;
+        _locked = false;
       });
-      _persistTimer();
+      _exitLandscape();
+      SharedPreferences.getInstance().then((p) {
+        p.setInt(_kWinStart, now);
+        p.setInt(_kRemSec, _maxPlaySec);
+        p.setInt(_kCycleSolved, 0);
+      });
       return;
     }
 
-    if (_locked) {
+    if (_needsQuestions || _locked) {
       setState(() {});
       return;
     }
@@ -194,7 +207,7 @@ class _MiningGameScreenState extends State<MiningGameScreen> {
       return;
     }
 
-    if (_locked) return;
+    if (_locked || _needsQuestions) return;
 
     if (message == 'gold') {
       HapticFeedback.mediumImpact();
@@ -303,6 +316,81 @@ class _MiningGameScreenState extends State<MiningGameScreen> {
       );
     }
 
+    if (_needsQuestions) {
+      final left = max(0, _requiredQuestions - _cycleSolved);
+      final progress = (_cycleSolved / _requiredQuestions).clamp(0.0, 1.0);
+      return Scaffold(
+        backgroundColor: const Color(0xFF0F172A),
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          foregroundColor: Colors.white,
+          title: const Text('⛏️ 3D Blok Madeni', style: TextStyle(fontWeight: FontWeight.w900)),
+        ),
+        body: Center(
+          child: SingleChildScrollView(
+            child: Container(
+              constraints: const BoxConstraints(maxWidth: 440),
+              margin: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: const Color(0xFF1E293B),
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: Colors.white12, width: 2),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('🔒', style: TextStyle(fontSize: 54)),
+                  const SizedBox(height: 10),
+                  const Text(
+                    'Oyun Kilidini Açmak İçin\n40 Soru Çözmelisin!',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900),
+                  ),
+                  const SizedBox(height: 14),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: LinearProgressIndicator(
+                      value: progress,
+                      minHeight: 14,
+                      backgroundColor: Colors.white12,
+                      valueColor: const AlwaysStoppedAnimation(Color(0xFF38BDF8)),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    '$_cycleSolved / $_requiredQuestions soru çözüldü  •  Kalan: $left soru',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Color(0xFF38BDF8), fontSize: 14, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 10),
+                  const Text(
+                    '40 soruyu tamamladığında 10 dakikalık 3D Blok Madeni otomatik olarak açılacak!',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white70, fontSize: 13),
+                  ),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF2EC4B6),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.school_rounded),
+                      label: const Text('Test Çözmeye Dön', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     if (_locked) {
       return Scaffold(
         backgroundColor: const Color(0xFF0F172A),
@@ -330,7 +418,7 @@ class _MiningGameScreenState extends State<MiningGameScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Yeni 10 dakikalık oyun hakkın ${_formatCooldownLeft()} sonra açılacak.',
+                      'Yeni dönem ${_formatCooldownLeft()} sonra başlayacak.',
                       textAlign: TextAlign.center,
                       style: const TextStyle(color: Color(0xFF38BDF8), fontSize: 14, fontWeight: FontWeight.w800),
                     ),
@@ -644,7 +732,7 @@ const String _threeJsWorldHtml = r'''
   }
 
   const CHUNK_SIZE = 6;
-  const RENDER_DIST = 2; // 5x5 chunk = 30x30 aktif görüş, yürüyünce sonsuz yenilenir
+  const RENDER_DIST = 2;
   const WATER_LEVEL = 3;
 
   const scene = new THREE.Scene();
@@ -802,14 +890,12 @@ const String _threeJsWorldHtml = r'''
         const biome = getBiome(x, z);
         const h = getTerrainHeight(x, z, biome);
 
-        // Yüzey ve bir alt katman (yüksek FPS için)
         for (let y = Math.max(0, h - 1); y <= Math.max(h, WATER_LEVEL); y++) {
           const k = keyOf(x, y, z);
           const t = edits.hasOwnProperty(k) ? (edits[k] === '' ? null : edits[k]) : getNaturalBlock(x, y, z);
           if (t) addMeshToChunk(list, x, y, z, t);
         }
 
-        // Ağaç, Kaktüs, Çiçek ve Elmas
         if (h > WATER_LEVEL) {
           const r = hash2(x, z);
           if (r < 0.012 && !edits.hasOwnProperty(keyOf(x, h + 1, z))) {
@@ -835,7 +921,6 @@ const String _threeJsWorldHtml = r'''
       }
     }
 
-    // Bu chunk'a ait kayıtlı oyuncu bloklarını ekle
     for (const k in edits) {
       const [ex, ey, ez] = k.split(',').map(Number);
       if (Math.floor(ex / CHUNK_SIZE) === cx && Math.floor(ez / CHUNK_SIZE) === cz) {
@@ -886,7 +971,6 @@ const String _threeJsWorldHtml = r'''
     if (type) {
       addMeshToChunk(list, x, y, z, type);
     } else {
-      // Kırılan bloğun altındaki doğal blokları açığa çıkar
       const dirs = [[0,-1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]];
       for (const [dx, dy, dz] of dirs) {
         const nx = x + dx, ny = y + dy, nz = z + dz;
@@ -936,7 +1020,6 @@ const String _threeJsWorldHtml = r'''
     } catch (e) {}
   };
 
-  // 3D Hayvanlar (Oyuncu uzaklaşınca yanına ışınlanır)
   const animals = [];
   function spawnAnimal(x, z, bodyCol, headCol, isFox) {
     const g = new THREE.Group();
