@@ -1,57 +1,93 @@
 import 'package:flutter/material.dart';
 
+enum GearSlot { hat, glasses, frame }
+
 class AvatarItem {
   final String id;
   final String name;
-  final String assetPath;
-  final String fallbackEmoji;
+  final String gender; // 'girl' | 'boy'
   final int price;
-  final Color color;
+  final String badgeEmoji;
 
   const AvatarItem({
     required this.id,
     required this.name,
-    required this.assetPath,
-    required this.fallbackEmoji,
+    required this.gender,
     required this.price,
-    required this.color,
+    required this.badgeEmoji,
   });
-}
 
-enum GearSlot { hat, glasses, frame }
+  String get assetPath => 'assets/avatars/$id.png';
+}
 
 class GearItem {
   final String id;
   final String name;
-  final String icon;
   final GearSlot slot;
   final int price;
-  final Color color;
+  final String emoji;
 
   const GearItem({
     required this.id,
     required this.name,
-    required this.icon,
     required this.slot,
     required this.price,
-    required this.color,
+    required this.emoji,
   });
 }
 
-const List<AvatarItem> kAvatars = [
-  AvatarItem(id: 'mascot', name: 'Kaşif Tilki', assetPath: 'icon.png', fallbackEmoji: '🦊', price: 0, color: Color(0xFF2EC4B6)),
-  AvatarItem(id: 'astronaut', name: 'Astronot Tilki', assetPath: 'assets/avatars/astronaut.png', fallbackEmoji: '🧑‍🚀', price: 60, color: Color(0xFF3B82F6)),
-  AvatarItem(id: 'wizard', name: 'Sihirbaz Tilki', assetPath: 'assets/avatars/wizard.png', fallbackEmoji: '🧙', price: 90, color: Color(0xFF7C3AED)),
-  AvatarItem(id: 'detective', name: 'Dedektif Tilki', assetPath: 'assets/avatars/detective.png', fallbackEmoji: '🕵️', price: 110, color: Color(0xFFB45309)),
-  AvatarItem(id: 'scientist', name: 'Bilgin Tilki', assetPath: 'assets/avatars/scientist.png', fallbackEmoji: '🔬', price: 130, color: Color(0xFF0EA5E9)),
-  AvatarItem(id: 'pilot', name: 'Pilot Tilki', assetPath: 'assets/avatars/pilot.png', fallbackEmoji: '👨‍✈️', price: 150, color: Color(0xFFD97706)),
-  AvatarItem(id: 'champion', name: 'Şampiyon Tilki', assetPath: 'assets/avatars/champion.png', fallbackEmoji: '👑', price: 200, color: Color(0xFFEAB308)),
-  AvatarItem(id: 'ninja', name: 'Ninja Tilki', assetPath: 'assets/avatars/ninja.png', fallbackEmoji: '🥷', price: 240, color: Color(0xFF334155)),
-  AvatarItem(id: 'diver', name: 'Dalgıç Tilki', assetPath: 'assets/avatars/diver.png', fallbackEmoji: '🤿', price: 280, color: Color(0xFF06B6D4)),
-  AvatarItem(id: 'firefighter', name: 'İtfaiyeci Tilki', assetPath: 'assets/avatars/firefighter.png', fallbackEmoji: '👨‍🚒', price: 320, color: Color(0xFFEF4444)),
-  AvatarItem(id: 'chef', name: 'Şef Aşçı Tilki', assetPath: 'assets/avatars/chef.png', fallbackEmoji: '👨‍🍳', price: 360, color: Color(0xFFF97316)),
-  AvatarItem(id: 'superhero', name: 'Süper Kahraman', assetPath: 'assets/avatars/superhero.png', fallbackEmoji: '🦸', price: 420, color: Color(0xFF3B82F6)),
-];
+class AvatarShopCatalog {
+  static const List<AvatarItem> girlAvatars = [
+    AvatarItem(id: 'girl_pearl_diver', name: 'İnci Dalgıcı', gender: 'girl', price: 0, badgeEmoji: '🦪'),
+    AvatarItem(id: 'girl_coral_princess', name: 'Mercan Prensesi', gender: 'girl', price: 100, badgeEmoji: '🪸'),
+    AvatarItem(id: 'girl_shell_keeper', name: 'Sedef Muhafızı', gender: 'girl', price: 120, badgeEmoji: '🐚'),
+    AvatarItem(id: 'girl_lagoon_fairy', name: 'Lagün Perisi', gender: 'girl', price: 150, badgeEmoji: '🫧'),
+    AvatarItem(id: 'girl_jelly_glow', name: 'Denizanası Işığı', gender: 'girl', price: 180, badgeEmoji: '🎐'),
+    AvatarItem(id: 'girl_seahorse_rider', name: 'Denizatlı Kaşif', gender: 'girl', price: 200, badgeEmoji: '🌊'),
+    AvatarItem(id: 'girl_wave_surfer', name: 'Dalga Sörfçüsü', gender: 'girl', price: 220, badgeEmoji: '🏄‍♀️'),
+    AvatarItem(id: 'girl_starfish_gem', name: 'Denizyıldızı', gender: 'girl', price: 250, badgeEmoji: '⭐'),
+    AvatarItem(id: 'girl_mermaid_scholar', name: 'Resif Bilgini', gender: 'girl', price: 280, badgeEmoji: '📚'),
+    AvatarItem(id: 'girl_aqua_captain', name: 'Aqua Kaptan', gender: 'girl', price: 320, badgeEmoji: '⚓'),
+    AvatarItem(id: 'girl_moon_pearl', name: 'Ay İncisi', gender: 'girl', price: 360, badgeEmoji: '🌙'),
+    AvatarItem(id: 'girl_reef_guardian', name: 'Resif Koruyucusu', gender: 'girl', price: 400, badgeEmoji: '👑'),
+  ];
+
+  static const List<AvatarItem> boyAvatars = [
+    AvatarItem(id: 'boy_deep_diver', name: 'Derin Dalgıç', gender: 'boy', price: 0, badgeEmoji: '🤿'),
+    AvatarItem(id: 'boy_bathysphere_pilot', name: 'Batiskaf Pilotu', gender: 'boy', price: 100, badgeEmoji: '🛸'),
+    AvatarItem(id: 'boy_trident_scout', name: 'Üç Dişli İzci', gender: 'boy', price: 120, badgeEmoji: '🔱'),
+    AvatarItem(id: 'boy_manta_rider', name: 'Vatoz Sürücüsü', gender: 'boy', price: 150, badgeEmoji: '🌊'),
+    AvatarItem(id: 'boy_anchor_captain', name: 'Çapa Kaptan', gender: 'boy', price: 180, badgeEmoji: '⚓'),
+    AvatarItem(id: 'boy_sonar_tech', name: 'Sonar Kaşifi', gender: 'boy', price: 200, badgeEmoji: '📡'),
+    AvatarItem(id: 'boy_shark_fin', name: 'Mavi Köpekbalığı', gender: 'boy', price: 220, badgeEmoji: '🦈'),
+    AvatarItem(id: 'boy_reef_ranger', name: 'Resif Korucusu', gender: 'boy', price: 250, badgeEmoji: '🧭'),
+    AvatarItem(id: 'boy_pearl_hunter', name: 'İnci Avcısı', gender: 'boy', price: 280, badgeEmoji: '🦪'),
+    AvatarItem(id: 'boy_abyss_watcher', name: 'Uçurum Gözcüsü', gender: 'boy', price: 320, badgeEmoji: '🔦'),
+    AvatarItem(id: 'boy_compass_sailor', name: 'Pusula Denizcisi', gender: 'boy', price: 360, badgeEmoji: '🗺️'),
+    AvatarItem(id: 'boy_leviathan_ace', name: 'Derinlik Ustası', gender: 'boy', price: 400, badgeEmoji: '👑'),
+  ];
+
+  static List<AvatarItem> allAvatars() => [...girlAvatars, ...boyAvatars];
+
+  static AvatarItem? findById(String id) {
+    for (final item in allAvatars()) {
+      if (item.id == id) return item;
+    }
+    return null;
+  }
+
+  static const List<GearItem> gears = [
+    GearItem(id: 'hat_none', name: 'Başlıksız', slot: GearSlot.hat, price: 0, emoji: '—'),
+    GearItem(id: 'hat_coral', name: 'Mercan Tacı', slot: GearSlot.hat, price: 80, emoji: '🪸'),
+    GearItem(id: 'hat_captain', name: 'Kaptan Şapkası', slot: GearSlot.hat, price: 140, emoji: '🧢'),
+    GearItem(id: 'gl_none', name: 'Gözlüksüz', slot: GearSlot.glasses, price: 0, emoji: '—'),
+    GearItem(id: 'gl_sonar', name: 'Sonar Gözlük', slot: GearSlot.glasses, price: 90, emoji: '🥽'),
+    GearItem(id: 'gl_pearl', name: 'İnci Çerçeve', slot: GearSlot.glasses, price: 150, emoji: '🕶️'),
+    GearItem(id: 'fr_none', name: 'Çerçevesiz', slot: GearSlot.frame, price: 0, emoji: '—'),
+    GearItem(id: 'fr_foam', name: 'Köpük Halka', slot: GearSlot.frame, price: 110, emoji: '🫧'),
+    GearItem(id: 'fr_gold', name: 'Altın Sedef', slot: GearSlot.frame, price: 220, emoji: '✨'),
+  ];
+}
 
 class AvatarBadge extends StatelessWidget {
   final String avatarId;
@@ -63,43 +99,71 @@ class AvatarBadge extends StatelessWidget {
   const AvatarBadge({
     super.key,
     required this.avatarId,
-    this.hatId = 'hat_none',
-    this.glassesId = 'gl_none',
-    this.frameId = 'fr_none',
+    required this.hatId,
+    required this.glassesId,
+    required this.frameId,
     this.size = 64,
   });
 
   @override
   Widget build(BuildContext context) {
-    final avatar = kAvatars.firstWhere(
-      (a) => a.id == avatarId,
-      orElse: () => kAvatars.first,
+    final item = AvatarShopCatalog.findById(avatarId);
+    final assetPath = item?.assetPath ?? 'assets/avatars/$avatarId.png';
+    final fallbackEmoji = item?.badgeEmoji ?? '🦪';
+    final hasFrame = frameId != 'fr_none';
+    final hatGear = AvatarShopCatalog.gears.firstWhere(
+      (g) => g.id == hatId,
+      orElse: () => AvatarShopCatalog.gears.first,
+    );
+    final glassesGear = AvatarShopCatalog.gears.firstWhere(
+      (g) => g.id == glassesId,
+      orElse: () => AvatarShopCatalog.gears.first,
     );
 
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: avatar.color.withAlpha(45),
-        borderRadius: BorderRadius.circular(size * 0.28),
+        shape: BoxShape.circle,
+        gradient: const LinearGradient(
+          colors: [Color(0xFF22D3EE), Color(0xFF075985)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
         border: Border.all(
-          color: Colors.white,
-          width: 2.5,
+          color: hasFrame
+              ? const Color(0xFFFDE68A)
+              : const Color(0xFF67E8F9),
+          width: hasFrame ? 3 : 2,
         ),
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(size * 0.24),
-        child: Image.asset(
-          avatar.assetPath,
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => Center(
-            child: Text(
-              avatar.fallbackEmoji,
-              style: TextStyle(fontSize: size * 0.55),
+      child: ClipOval(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.asset(
+              assetPath,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => Center(
+                child: Text(
+                  fallbackEmoji,
+                  style: TextStyle(fontSize: size * 0.45),
+                ),
+              ),
             ),
-          ),
+            if (hatId != 'hat_none')
+              Positioned(
+                top: 1,
+                right: 2,
+                child: Text(hatGear.emoji, style: TextStyle(fontSize: size * 0.24)),
+              ),
+            if (glassesId != 'gl_none')
+              Positioned(
+                bottom: 1,
+                left: 2,
+                child: Text(glassesGear.emoji, style: TextStyle(fontSize: size * 0.22)),
+              ),
+          ],
         ),
       ),
     );
@@ -108,6 +172,7 @@ class AvatarBadge extends StatelessWidget {
 
 class AvatarShopScreen extends StatefulWidget {
   final int stars;
+  final String playerGender; // 'girl' | 'boy' | ''
   final String selectedAvatar;
   final String selectedHat;
   final String selectedGlasses;
@@ -122,6 +187,7 @@ class AvatarShopScreen extends StatefulWidget {
   const AvatarShopScreen({
     super.key,
     required this.stars,
+    this.playerGender = '',
     required this.selectedAvatar,
     required this.selectedHat,
     required this.selectedGlasses,
@@ -139,89 +205,98 @@ class AvatarShopScreen extends StatefulWidget {
 }
 
 class _AvatarShopScreenState extends State<AvatarShopScreen> {
-  late int _stars;
-  late String _avatar;
-  late Set<String> _unlockedAvatars;
+  late String _activeGender;
 
   @override
   void initState() {
     super.initState();
-    _stars = widget.stars;
-    _avatar = widget.selectedAvatar;
-    _unlockedAvatars = Set<String>.from(widget.unlockedAvatars);
-  }
-
-  void _tapAvatar(AvatarItem item) {
-    if (_unlockedAvatars.contains(item.id)) {
-      setState(() => _avatar = item.id);
-      widget.onSelectAvatar(item.id);
-      return;
+    if (widget.playerGender == 'boy' || widget.playerGender == 'girl') {
+      _activeGender = widget.playerGender;
+    } else if (widget.selectedAvatar.startsWith('boy_')) {
+      _activeGender = 'boy';
+    } else {
+      _activeGender = 'girl';
     }
-    if (_stars < item.price) {
-      _msg('⭐ ${item.price - _stars} yıldıza daha ihtiyacın var!');
-      return;
-    }
-    setState(() {
-      _stars -= item.price;
-      _unlockedAvatars.add(item.id);
-      _avatar = item.id;
-    });
-    widget.onBuyAvatar(item);
-    _msg('🎉 ${item.name} artık senin!');
-  }
-
-  void _msg(String text) {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(duration: const Duration(milliseconds: 1200), content: Text(text)),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final avatars = _activeGender == 'boy'
+        ? AvatarShopCatalog.boyAvatars
+        : AvatarShopCatalog.girlAvatars;
+
     return Scaffold(
+      backgroundColor: const Color(0xFF061B2B),
       appBar: AppBar(
-        title: const Text('🛍️ Avatar Pazarı', style: TextStyle(fontWeight: FontWeight.w900)),
-        backgroundColor: Colors.transparent,
+        backgroundColor: const Color(0xFF0A2E44),
+        foregroundColor: Colors.white,
+        title: const Text(
+          '🫧 İnci Pazarı',
+          style: TextStyle(fontWeight: FontWeight.w900),
+        ),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: Chip(
-              backgroundColor: const Color(0xFFFEF3C7),
-              label: Text('⭐ $_stars', style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFFD97706))),
+          Container(
+            margin: const EdgeInsets.only(right: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF0F9FF),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Center(
+              child: Text(
+                '🫧 ${widget.stars}',
+                style: const TextStyle(
+                  color: Color(0xFF075985),
+                  fontWeight: FontWeight.w900,
+                  fontSize: 12,
+                ),
+              ),
             ),
           ),
         ],
       ),
-      body: Column(
+      body: ListView(
+        padding: const EdgeInsets.all(14),
         children: [
           Container(
-            margin: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF2EC4B6), Color(0xFF20A4F3)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(24),
+              color: const Color(0xFF0E354B),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: const Color(0xFF67E8F9).withAlpha(90)),
             ),
             child: Row(
               children: [
                 AvatarBadge(
-                  avatarId: _avatar,
-                  size: 92,
+                  avatarId: widget.selectedAvatar,
+                  hatId: widget.selectedHat,
+                  glassesId: widget.selectedGlasses,
+                  frameId: widget.selectedFrame,
+                  size: 68,
                 ),
-                const SizedBox(width: 16),
-                const Expanded(
+                const SizedBox(width: 12),
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Kostümün Hazır!', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
-                      SizedBox(height: 4),
                       Text(
-                        'Kazandığın yıldızlarla yeni Tilki kostümlerini aç ve giy!',
-                        style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
+                        AvatarShopCatalog.findById(widget.selectedAvatar)?.name ??
+                            'Sedef Kaşif',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        _activeGender == 'boy'
+                            ? 'Seçili profil: Erkek Dalgıçlar (12)'
+                            : 'Seçili profil: Kız Dalgıçlar (12)',
+                        style: const TextStyle(
+                          color: Color(0xFFBAE6FD),
+                          fontSize: 12,
+                        ),
                       ),
                     ],
                   ),
@@ -229,64 +304,147 @@ class _AvatarShopScreenState extends State<AvatarShopScreen> {
               ],
             ),
           ),
-          Expanded(
-            child: GridView.builder(
-              padding: const EdgeInsets.all(14),
-              itemCount: kAvatars.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                childAspectRatio: 0.92,
-              ),
-              itemBuilder: (_, i) {
-                final item = kAvatars[i];
-                final unlocked = _unlockedAvatars.contains(item.id);
-                final selected = _avatar == item.id;
-                return GestureDetector(
-                  onTap: () => _tapAvatar(item),
-                  child: Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: selected ? item.color.withAlpha(35) : Colors.white,
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(
-                        color: selected ? item.color : Colors.grey.shade200,
-                        width: selected ? 3 : 1.5,
+          const SizedBox(height: 12),
+          SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(value: 'girl', label: Text('👧 Kız Avatarlar (12)')),
+              ButtonSegment(value: 'boy', label: Text('👦 Erkek Avatarlar (12)')),
+            ],
+            selected: {_activeGender},
+            onSelectionChanged: (s) => setState(() => _activeGender = s.first),
+          ),
+          const SizedBox(height: 14),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: avatars.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 10,
+              childAspectRatio: 0.88,
+            ),
+            itemBuilder: (_, i) {
+              final item = avatars[i];
+              final unlocked =
+                  widget.unlockedAvatars.contains(item.id) || item.price == 0;
+              final selected = widget.selectedAvatar == item.id;
+              final canAfford = widget.stars >= item.price;
+
+              return Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0E354B),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: selected
+                        ? const Color(0xFFFDE68A)
+                        : const Color(0xFF67E8F9).withAlpha(65),
+                    width: selected ? 2.2 : 1,
+                  ),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    AvatarBadge(
+                      avatarId: item.id,
+                      hatId: 'hat_none',
+                      glassesId: 'gl_none',
+                      frameId: selected ? 'fr_gold' : 'fr_none',
+                      size: 62,
+                    ),
+                    Text(
+                      item.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
                       ),
                     ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        AvatarBadge(avatarId: item.id, size: 68),
-                        Text(item.name, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
-                        _pricePill(selected, unlocked, item.price, item.color),
-                      ],
+                    SizedBox(
+                      width: double.infinity,
+                      child: unlocked
+                          ? FilledButton.tonal(
+                              onPressed: selected
+                                  ? null
+                                  : () => widget.onSelectAvatar(item.id),
+                              child: Text(
+                                selected ? 'Seçili ✓' : 'Seç',
+                                style: const TextStyle(
+                                    fontSize: 12, fontWeight: FontWeight.w900),
+                              ),
+                            )
+                          : FilledButton(
+                              onPressed: canAfford
+                                  ? () => widget.onBuyAvatar(item)
+                                  : null,
+                              child: Text(
+                                '🫧 ${item.price}',
+                                style: const TextStyle(
+                                    fontSize: 12, fontWeight: FontWeight.w900),
+                              ),
+                            ),
                     ),
-                  ),
-                );
-              },
+                  ],
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 18),
+          const Text(
+            '⚓ Dalış Aksesuarları',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 16,
+              fontWeight: FontWeight.w900,
             ),
           ),
-        ],
-      ),
-    );
-  }
+          const SizedBox(height: 8),
+          ...AvatarShopCatalog.gears.map((gear) {
+            final unlocked =
+                widget.unlockedGears.contains(gear.id) || gear.price == 0;
+            final selected = (gear.slot == GearSlot.hat &&
+                    widget.selectedHat == gear.id) ||
+                (gear.slot == GearSlot.glasses &&
+                    widget.selectedGlasses == gear.id) ||
+                (gear.slot == GearSlot.frame &&
+                    widget.selectedFrame == gear.id);
+            final canAfford = widget.stars >= gear.price;
 
-  Widget _pricePill(bool selected, bool unlocked, int price, Color accent) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: selected ? accent : (unlocked ? const Color(0xFFE8F8F0) : const Color(0xFFFEF3C7)),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text(
-        selected ? 'GİYİLİ ✓' : (unlocked ? 'GİY' : '⭐ $price'),
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w900,
-          color: selected ? Colors.white : (unlocked ? const Color(0xFF15803D) : const Color(0xFFD97706)),
-        ),
+            return Card(
+              color: const Color(0xFF0E354B),
+              margin: const EdgeInsets.only(bottom: 8),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: ListTile(
+                leading: Text(gear.emoji, style: const TextStyle(fontSize: 22)),
+                title: Text(
+                  gear.name,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14,
+                  ),
+                ),
+                trailing: unlocked
+                    ? OutlinedButton(
+                        onPressed: selected
+                            ? null
+                            : () => widget.onSelectGear(gear.slot, gear.id),
+                        child: Text(selected ? 'Takılı' : 'Tak'),
+                      )
+                    : FilledButton(
+                        onPressed:
+                            canAfford ? () => widget.onBuyGear(gear) : null,
+                        child: Text('🫧 ${gear.price}'),
+                      ),
+              ),
+            );
+          }),
+        ],
       ),
     );
   }
