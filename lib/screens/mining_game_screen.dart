@@ -37,7 +37,7 @@ class _MiningGameScreenState extends State<MiningGameScreen> {
   static const int _cooldownMs = 3 * 60 * 60 * 1000; // 3 saat
   static const String _kRemSec = 'mine3d_remaining_sec';
   static const String _kWinStart = 'mine3d_window_start_ms';
-  static const String _kWorldEdits = 'mine3d_world_edits_v2';
+  static const String _kWorldEdits = 'mine3d_world_edits_v3';
 
   final Random _rng = Random();
   late final WebViewController _webController;
@@ -66,7 +66,9 @@ class _MiningGameScreenState extends State<MiningGameScreen> {
           onPageFinished: (_) {
             if (_savedEditsJson.isNotEmpty && _savedEditsJson != '{}') {
               final encoded = jsonEncode(_savedEditsJson);
-              _webController.runJavaScript('if(window.loadSavedEdits){window.loadSavedEdits($encoded);}');
+              _webController.runJavaScript(
+                'if(window.loadSavedEdits){window.loadSavedEdits($encoded);}',
+              );
             }
           },
         ),
@@ -288,7 +290,7 @@ class _MiningGameScreenState extends State<MiningGameScreen> {
     final totalMin = (leftMs / 60000).ceil();
     final h = totalMin ~/ 60;
     final m = totalMin % 60;
-    if (h > 0) return '$h saat$m dakika';
+    if (h > 0) return '$h saat $m dakika';
     return '$m dakika';
   }
 
@@ -523,11 +525,7 @@ class _TimedDiamondQuizScreenState extends State<_TimedDiamondQuizScreen> {
                     ),
                     child: Text(
                       '⏳ $_left sn',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 13,
-                      ),
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13),
                     ),
                   ),
                 ),
@@ -562,6 +560,12 @@ const String _threeJsWorldHtml = r'''
   #crosshair::before { left: 9px; top: 0; width: 2px; height: 20px; }
   #crosshair::after { left: 0; top: 9px; width: 20px; height: 2px; }
 
+  #biomeTag {
+    position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
+    background: rgba(15,23,42,0.55); color: #fff; font-size: 11px; font-weight: 800;
+    padding: 4px 10px; border-radius: 10px; pointer-events: none; z-index: 15;
+  }
+
   #joyBase {
     position: fixed; left: 22px; bottom: 26px; width: 104px; height: 104px;
     border-radius: 50%; background: rgba(15,23,42,0.42); border: 2px solid rgba(255,255,255,0.45);
@@ -592,7 +596,7 @@ const String _threeJsWorldHtml = r'''
     z-index: 20; max-width: 56vw; overflow-x: auto;
   }
   .slot {
-    min-width: 40px; height: 40px; border-radius: 9px; position: relative;
+    min-width: 40px; height: 40px; border-radius: 9px;
     background: rgba(255,255,255,0.12); border: 2px solid rgba(255,255,255,0.22);
     display: flex; align-items: center; justify-content: center; font-size: 18px;
   }
@@ -606,6 +610,7 @@ const String _threeJsWorldHtml = r'''
 </head>
 <body>
 <div id="crosshair"></div>
+<div id="biomeTag">🌲 Orman • 0, 0</div>
 <div id="joyBase"><div id="joyKnob"></div></div>
 <div id="btnFly" class="actBtn">🪽</div>
 <div id="btnJump" class="actBtn">⬆️</div>
@@ -627,10 +632,7 @@ const String _threeJsWorldHtml = r'''
 </div>
 
 <div id="errBox">
-  <div>
-    <h2>3D Motor Yüklenemedi</h2>
-    <p>3D dünyayı açmak için internet bağlantısı gerekiyor.</p>
-  </div>
+  <div><h2>3D Motor Yüklenemedi</h2><p>İnternet bağlantısı gerekiyor.</p></div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -641,48 +643,31 @@ const String _threeJsWorldHtml = r'''
     return;
   }
 
-  const WORLD_SIZE = 24;
+  const CHUNK_SIZE = 6;
+  const RENDER_DIST = 2; // 5x5 chunk = 30x30 aktif görüş, yürüyünce sonsuz yenilenir
+  const WATER_LEVEL = 3;
+
   const scene = new THREE.Scene();
   const skyColor = new THREE.Color(0x7dd3fc);
   scene.background = skyColor;
-  scene.fog = new THREE.Fog(0x7dd3fc, 18, 48);
+  scene.fog = new THREE.Fog(0x7dd3fc, 12, 22);
 
-  const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 90);
+  const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 45);
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setSize(window.innerWidth, window.innerHeight);
   document.body.appendChild(renderer.domElement);
 
-  const amb = new THREE.AmbientLight(0xffffff, 0.78);
+  const amb = new THREE.AmbientLight(0xffffff, 0.8);
   scene.add(amb);
   const sun = new THREE.DirectionalLight(0xfffbeb, 0.72);
-  sun.position.set(20, 30, 14);
   scene.add(sun);
 
   const sunMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(3, 3, 3),
+    new THREE.BoxGeometry(2.5, 2.5, 2.5),
     new THREE.MeshBasicMaterial({ color: 0xfef08a })
   );
   scene.add(sunMesh);
-
-  const starGeo = new THREE.BufferGeometry();
-  const starPos = [];
-  for (let i = 0; i < 120; i++) {
-    starPos.push((Math.random() - 0.5) * 90 + WORLD_SIZE / 2, 22 + Math.random() * 18, (Math.random() - 0.5) * 90 + WORLD_SIZE / 2);
-  }
-  starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
-  const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.45, transparent: true, opacity: 0 });
-  const stars = new THREE.Points(starGeo, starMat);
-  scene.add(stars);
-
-  const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.82 });
-  const clouds = [];
-  for (let i = 0; i < 8; i++) {
-    const c = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.7, 2.6), cloudMat);
-    c.position.set(Math.random() * WORLD_SIZE, 14.5 + Math.random() * 2, Math.random() * WORLD_SIZE);
-    scene.add(c);
-    clouds.push(c);
-  }
 
   function makeTex(base, dots, topStripe) {
     const cv = document.createElement('canvas');
@@ -690,14 +675,11 @@ const String _threeJsWorldHtml = r'''
     const ctx = cv.getContext('2d');
     ctx.fillStyle = base;
     ctx.fillRect(0, 0, 16, 16);
-    for (let i = 0; i < 36; i++) {
+    for (let i = 0; i < 34; i++) {
       ctx.fillStyle = dots[i % dots.length];
       ctx.fillRect(Math.floor(Math.random() * 16), Math.floor(Math.random() * 16), 2, 2);
     }
-    if (topStripe) {
-      ctx.fillStyle = topStripe;
-      ctx.fillRect(0, 0, 16, 4);
-    }
+    if (topStripe) { ctx.fillStyle = topStripe; ctx.fillRect(0, 0, 16, 4); }
     const tex = new THREE.CanvasTexture(cv);
     tex.magFilter = THREE.NearestFilter;
     tex.minFilter = THREE.NearestFilter;
@@ -708,7 +690,7 @@ const String _threeJsWorldHtml = r'''
     grass: 0x22c55e, dirt: 0x8b5a2b, stone: 0x64748b, wood: 0x78350f,
     leaves: 0x15803d, brick: 0xb91c1c, glass: 0xbae6fd, sand: 0xfde047,
     torch: 0xf97316, snow: 0xf8fafc, goldblock: 0xfacc15, water: 0x0ea5e9,
-    gold: 0xfacc15, diamond: 0x22d3ee, flower: 0xf43f5e
+    gold: 0xfacc15, diamond: 0x22d3ee, flower: 0xf43f5e, cactus: 0x16a34a
   };
 
   const mats = {
@@ -724,6 +706,7 @@ const String _threeJsWorldHtml = r'''
     stone: new THREE.MeshLambertMaterial({ map: makeTex('#64748b', ['#475569', '#94a3b8']) }),
     wood: new THREE.MeshLambertMaterial({ map: makeTex('#78350f', ['#5c280b', '#92400e']) }),
     leaves: new THREE.MeshLambertMaterial({ map: makeTex('#15803d', ['#166534', '#22c55e']) }),
+    cactus: new THREE.MeshLambertMaterial({ map: makeTex('#16a34a', ['#15803d', '#4ade80']) }),
     brick: new THREE.MeshLambertMaterial({ map: makeTex('#b91c1c', ['#991b1b', '#e5e7eb', '#dc2626']) }),
     glass: new THREE.MeshLambertMaterial({ map: makeTex('#bae6fd', ['#e0f2fe', '#7dd3fc']), transparent: true, opacity: 0.58 }),
     sand: new THREE.MeshLambertMaterial({ map: makeTex('#fde047', ['#eab308', '#fef08a']) }),
@@ -738,27 +721,56 @@ const String _threeJsWorldHtml = r'''
   };
 
   const boxGeo = new THREE.BoxGeometry(1, 1, 1);
-  const worldData = new Map();
+  const loadedChunks = new Map();
   const blocks = new Map();
-  const meshes = [];
   const edits = {};
 
   function keyOf(x, y, z) { return x + ',' + y + ',' + z; }
+  function chunkKey(cx, cz) { return cx + ',' + cz; }
 
-  function isOpaque(type) {
-    return type && type !== 'water' && type !== 'glass' && type !== 'flower';
+  function hash2(x, z) {
+    const n = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
+    return n - Math.floor(n);
   }
 
-  function isExposed(x, y, z) {
-    const dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
-    for (const [dx, dy, dz] of dirs) {
-      const nt = worldData.get(keyOf(x + dx, y + dy, z + dz));
-      if (!isOpaque(nt)) return true;
+  function getBiome(x, z) {
+    const t = Math.sin(x * 0.035) + Math.cos(z * 0.035);
+    if (t > 0.75) return 'desert';
+    if (t < -0.75) return 'snow';
+    return 'forest';
+  }
+
+  function getTerrainHeight(x, z, biome) {
+    const base = Math.sin(x * 0.14) * Math.cos(z * 0.14) * 2.2 + Math.sin((x + z) * 0.06) * 1.6;
+    if (biome === 'snow') return Math.max(2, Math.round(5.5 + base * 1.4));
+    if (biome === 'desert') return Math.max(2, Math.round(3.6 + base * 0.7));
+    return Math.max(1, Math.round(3.8 + base));
+  }
+
+  function getNaturalBlock(x, y, z) {
+    if (y <= 0) return 'bedrock';
+    const biome = getBiome(x, z);
+    const h = getTerrainHeight(x, z, biome);
+    if (y < h - 1) return (hash2(x + y * 13, z) < 0.12) ? 'gold' : 'stone';
+    if (y === h - 1) return biome === 'desert' ? 'sand' : (biome === 'snow' ? 'stone' : 'dirt');
+    if (y === h) {
+      if (h <= WATER_LEVEL) return 'sand';
+      if (biome === 'desert') return 'sand';
+      if (biome === 'snow') return 'snow';
+      return 'grass';
     }
-    return false;
+    if (y <= WATER_LEVEL && h < WATER_LEVEL) return 'water';
+    return null;
   }
 
-  function createMesh(x, y, z, type) {
+  function getBlockType(x, y, z) {
+    const k = keyOf(x, y, z);
+    if (edits.hasOwnProperty(k)) return edits[k] === '' ? null : edits[k];
+    if (blocks.has(k)) return blocks.get(k).userData.type;
+    return getNaturalBlock(x, y, z);
+  }
+
+  function addMeshToChunk(chunkList, x, y, z, type) {
     const k = keyOf(x, y, z);
     if (blocks.has(k) || !mats[type]) return;
     const mesh = new THREE.Mesh(boxGeo, mats[type]);
@@ -766,43 +778,124 @@ const String _threeJsWorldHtml = r'''
     mesh.userData = { x, y, z, type, key: k };
     scene.add(mesh);
     blocks.set(k, mesh);
-    meshes.push(mesh);
+    if (chunkList) chunkList.push(k);
   }
 
-  function destroyMesh(k) {
-    const mesh = blocks.get(k);
-    if (!mesh) return;
-    scene.remove(mesh);
+  function removeMesh(k) {
+    const m = blocks.get(k);
+    if (!m) return;
+    scene.remove(m);
     blocks.delete(k);
-    const idx = meshes.indexOf(mesh);
-    if (idx !== -1) meshes.splice(idx, 1);
   }
 
-  function revealNeighbors(x, y, z) {
-    const dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
-    for (const [dx, dy, dz] of dirs) {
-      const nx = x + dx, ny = y + dy, nz = z + dz;
-      const nk = keyOf(nx, ny, nz);
-      const nt = worldData.get(nk);
-      if (nt && !blocks.has(nk)) createMesh(nx, ny, nz, nt);
+  function buildChunk(cx, cz) {
+    const ck = chunkKey(cx, cz);
+    if (loadedChunks.has(ck)) return;
+    const list = [];
+    const x0 = cx * CHUNK_SIZE;
+    const z0 = cz * CHUNK_SIZE;
+
+    for (let dx = 0; dx < CHUNK_SIZE; dx++) {
+      for (let dz = 0; dz < CHUNK_SIZE; dz++) {
+        const x = x0 + dx;
+        const z = z0 + dz;
+        const biome = getBiome(x, z);
+        const h = getTerrainHeight(x, z, biome);
+
+        // Yüzey ve bir alt katman (yüksek FPS için)
+        for (let y = Math.max(0, h - 1); y <= Math.max(h, WATER_LEVEL); y++) {
+          const k = keyOf(x, y, z);
+          const t = edits.hasOwnProperty(k) ? (edits[k] === '' ? null : edits[k]) : getNaturalBlock(x, y, z);
+          if (t) addMeshToChunk(list, x, y, z, t);
+        }
+
+        // Ağaç, Kaktüs, Çiçek ve Elmas
+        if (h > WATER_LEVEL) {
+          const r = hash2(x, z);
+          if (r < 0.012 && !edits.hasOwnProperty(keyOf(x, h + 1, z))) {
+            addMeshToChunk(list, x, h + 1, z, 'diamond');
+          } else if (biome === 'forest' && r > 0.965) {
+            for (let ty = 1; ty <= 3; ty++) {
+              if (!edits.hasOwnProperty(keyOf(x, h + ty, z))) addMeshToChunk(list, x, h + ty, z, 'wood');
+            }
+            for (let lx = -1; lx <= 1; lx++) {
+              for (let lz = -1; lz <= 1; lz++) {
+                if (!edits.hasOwnProperty(keyOf(x + lx, h + 3, z + lz))) addMeshToChunk(list, x + lx, h + 3, z + lz, 'leaves');
+                if (!edits.hasOwnProperty(keyOf(x + lx, h + 4, z + lz))) addMeshToChunk(list, x + lx, h + 4, z + lz, 'leaves');
+              }
+            }
+          } else if (biome === 'desert' && r > 0.975) {
+            for (let cy = 1; cy <= 3; cy++) {
+              if (!edits.hasOwnProperty(keyOf(x, h + cy, z))) addMeshToChunk(list, x, h + cy, z, 'cactus');
+            }
+          } else if (biome === 'forest' && r > 0.93 && r <= 0.96) {
+            if (!edits.hasOwnProperty(keyOf(x, h + 1, z))) addMeshToChunk(list, x, h + 1, z, 'flower');
+          }
+        }
+      }
+    }
+
+    // Bu chunk'a ait kayıtlı oyuncu bloklarını ekle
+    for (const k in edits) {
+      const [ex, ey, ez] = k.split(',').map(Number);
+      if (Math.floor(ex / CHUNK_SIZE) === cx && Math.floor(ez / CHUNK_SIZE) === cz) {
+        if (edits[k] === '') removeMesh(k);
+        else addMeshToChunk(list, ex, ey, ez, edits[k]);
+      }
+    }
+
+    loadedChunks.set(ck, list);
+  }
+
+  function unloadChunk(ck) {
+    const list = loadedChunks.get(ck);
+    if (!list) return;
+    for (const k of list) removeMesh(k);
+    loadedChunks.delete(ck);
+  }
+
+  let lastCx = 99999, lastCz = 99999;
+  function updateChunks(px, pz) {
+    const cx = Math.floor(px / CHUNK_SIZE);
+    const cz = Math.floor(pz / CHUNK_SIZE);
+    if (cx === lastCx && cz === lastCz) return;
+    lastCx = cx; lastCz = cz;
+
+    const keep = new Set();
+    for (let dx = -RENDER_DIST; dx <= RENDER_DIST; dx++) {
+      for (let dz = -RENDER_DIST; dz <= RENDER_DIST; dz++) {
+        const ck = chunkKey(cx + dx, cz + dz);
+        keep.add(ck);
+        if (!loadedChunks.has(ck)) buildChunk(cx + dx, cz + dz);
+      }
+    }
+    for (const ck of loadedChunks.keys()) {
+      if (!keep.has(ck)) unloadChunk(ck);
     }
   }
 
   function saveEditsToFlutter() {
-    if (window.BilsemBridge) {
-      window.BilsemBridge.postMessage('save:' + JSON.stringify(edits));
-    }
+    if (window.BilsemBridge) window.BilsemBridge.postMessage('save:' + JSON.stringify(edits));
   }
 
   function setBlock(x, y, z, type, recordEdit) {
     const k = keyOf(x, y, z);
-    destroyMesh(k);
+    const ck = chunkKey(Math.floor(x / CHUNK_SIZE), Math.floor(z / CHUNK_SIZE));
+    const list = loadedChunks.get(ck);
+    removeMesh(k);
     if (type) {
-      worldData.set(k, type);
-      createMesh(x, y, z, type);
+      addMeshToChunk(list, x, y, z, type);
     } else {
-      worldData.delete(k);
-      revealNeighbors(x, y, z);
+      // Kırılan bloğun altındaki doğal blokları açığa çıkar
+      const dirs = [[0,-1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]];
+      for (const [dx, dy, dz] of dirs) {
+        const nx = x + dx, ny = y + dy, nz = z + dz;
+        const nk = keyOf(nx, ny, nz);
+        if (!blocks.has(nk) && !edits.hasOwnProperty(nk)) {
+          const nt = getNaturalBlock(nx, ny, nz);
+          if (nt) addMeshToChunk(loadedChunks.get(chunkKey(Math.floor(nx / CHUNK_SIZE), Math.floor(nz / CHUNK_SIZE))), nx, ny, nz, nt);
+        }
+      }
     }
     if (recordEdit) {
       edits[k] = type || '';
@@ -813,128 +906,51 @@ const String _threeJsWorldHtml = r'''
   const particles = [];
   const pGeo = new THREE.BoxGeometry(0.18, 0.18, 0.18);
   function spawnParticles(x, y, z, type) {
-    const col = blockColors[type] || 0xffffff;
-    const pMat = new THREE.MeshBasicMaterial({ color: col });
-    for (let i = 0; i < 7; i++) {
+    const pMat = new THREE.MeshBasicMaterial({ color: blockColors[type] || 0xffffff });
+    for (let i = 0; i < 6; i++) {
       const m = new THREE.Mesh(pGeo, pMat);
       m.position.set(x + 0.5, y + 0.5, z + 0.5);
-      m.userData = {
-        vx: (Math.random() - 0.5) * 0.14,
-        vy: 0.08 + Math.random() * 0.12,
-        vz: (Math.random() - 0.5) * 0.14,
-        life: 24
-      };
+      m.userData = { vx: (Math.random() - 0.5) * 0.14, vy: 0.08 + Math.random() * 0.1, vz: (Math.random() - 0.5) * 0.14, life: 22 };
       scene.add(m);
       particles.push(m);
     }
   }
 
   window.confirmRemoveBlock = function(k) {
-    const parts = k.split(',').map(Number);
-    const t = worldData.get(k);
-    if (t) spawnParticles(parts[0], parts[1], parts[2], t);
-    setBlock(parts[0], parts[1], parts[2], null, true);
+    const [x, y, z] = k.split(',').map(Number);
+    const m = blocks.get(k);
+    if (m) spawnParticles(x, y, z, m.userData.type);
+    setBlock(x, y, z, null, true);
   };
 
   window.loadSavedEdits = function(jsonStr) {
     try {
       const data = JSON.parse(jsonStr);
       for (const k in data) {
-        const parts = k.split(',').map(Number);
-        const val = data[k];
-        edits[k] = val;
-        setBlock(parts[0], parts[1], parts[2], val === '' ? null : val, false);
+        edits[k] = data[k];
+        const [x, y, z] = k.split(',').map(Number);
+        if (loadedChunks.has(chunkKey(Math.floor(x / CHUNK_SIZE), Math.floor(z / CHUNK_SIZE)))) {
+          setBlock(x, y, z, data[k] === '' ? null : data[k], false);
+        }
       }
     } catch (e) {}
   };
 
-  function hash2(x, z) {
-    const n = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
-    return n - Math.floor(n);
-  }
-
-  const WATER_LEVEL = 3;
-  for (let x = 0; x < WORLD_SIZE; x++) {
-    for (let z = 0; z < WORLD_SIZE; z++) {
-      const distCenter = Math.hypot(x - 7, z - 7);
-      let h = 3 + Math.round(Math.sin(x * 0.28) * Math.cos(z * 0.28) * 1.6 + 1.2);
-      if (distCenter < 4.2) h = 2;
-
-      for (let y = 0; y <= h; y++) {
-        let t = 'stone';
-        if (y === 0) t = 'bedrock';
-        else if (y === h) t = (h <= WATER_LEVEL) ? 'sand' : 'grass';
-        else if (y === h - 1) t = (h <= WATER_LEVEL) ? 'sand' : 'dirt';
-        else if (hash2(x + y * 7, z) < 0.14) t = 'gold';
-        worldData.set(keyOf(x, y, z), t);
-      }
-
-      if (h < WATER_LEVEL) {
-        worldData.set(keyOf(x, WATER_LEVEL, z), 'water');
-      } else if (h >= 4 && x > 2 && x < WORLD_SIZE - 3 && z > 2 && z < WORLD_SIZE - 3) {
-        const r = hash2(x, z);
-        if (r < 0.038) {
-          worldData.set(keyOf(x, h + 1, z), 'wood');
-          worldData.set(keyOf(x, h + 2, z), 'wood');
-          worldData.set(keyOf(x, h + 3, z), 'wood');
-          for (let lx = -1; lx <= 1; lx++) {
-            for (let lz = -1; lz <= 1; lz++) {
-              worldData.set(keyOf(x + lx, h + 3, z + lz), 'leaves');
-              worldData.set(keyOf(x + lx, h + 4, z + lz), 'leaves');
-            }
-          }
-        } else if (r > 0.965) {
-          worldData.set(keyOf(x, h + 1, z), 'flower');
-        }
-      }
-    }
-  }
-
-  const diamondSpots = [[4,14],[16,6],[18,18],[12,20],[20,12],[6,19],[15,15],[19,4]];
-  for (const [rx, rz] of diamondSpots) {
-    for (let ry = 9; ry >= 2; ry--) {
-      if (worldData.has(keyOf(rx, ry, rz)) && !worldData.has(keyOf(rx, ry + 1, rz))) {
-        worldData.set(keyOf(rx, ry + 1, rz), 'diamond');
-        break;
-      }
-    }
-  }
-
-  for (const [k, type] of worldData.entries()) {
-    const [x, y, z] = k.split(',').map(Number);
-    if (isExposed(x, y, z)) createMesh(x, y, z, type);
-  }
-
+  // 3D Hayvanlar (Oyuncu uzaklaşınca yanına ışınlanır)
   const animals = [];
   function spawnAnimal(x, z, bodyCol, headCol, isFox) {
     const g = new THREE.Group();
-    const body = new THREE.Mesh(
-      new THREE.BoxGeometry(isFox ? 0.55 : 0.7, isFox ? 0.4 : 0.5, isFox ? 0.85 : 1.0),
-      new THREE.MeshLambertMaterial({ color: bodyCol })
-    );
-    body.position.y = 0.45;
-    g.add(body);
-    const head = new THREE.Mesh(
-      new THREE.BoxGeometry(0.42, 0.42, 0.42),
-      new THREE.MeshLambertMaterial({ color: headCol })
-    );
-    head.position.set(0, 0.65, 0.55);
-    g.add(head);
-    const legGeo = new THREE.BoxGeometry(0.16, 0.3, 0.16);
-    const legMat = new THREE.MeshLambertMaterial({ color: isFox ? 0x7c2d12 : 0x334155 });
-    [[-0.2, 0.3], [0.2, 0.3], [-0.2, -0.3], [0.2, -0.3]].forEach(([lx, lz]) => {
-      const leg = new THREE.Mesh(legGeo, legMat);
-      leg.position.set(lx, 0.15, lz);
-      g.add(leg);
-    });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(isFox ? 0.55 : 0.7, isFox ? 0.4 : 0.5, isFox ? 0.85 : 1.0), new THREE.MeshLambertMaterial({ color: bodyCol }));
+    body.position.y = 0.45; g.add(body);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.42), new THREE.MeshLambertMaterial({ color: headCol }));
+    head.position.set(0, 0.65, 0.55); g.add(head);
     g.position.set(x, 6, z);
-    g.userData = { dir: Math.random() * Math.PI * 2, timer: 40 + Math.random() * 80 };
+    g.userData = { dir: Math.random() * Math.PI * 2, timer: 50 };
     scene.add(g);
     animals.push(g);
   }
-  spawnAnimal(11, 11, 0xf97316, 0xfb923c, true);
-  spawnAnimal(14, 10, 0xf8fafc, 0xfed7aa, false);
-  spawnAnimal(9, 15, 0xf8fafc, 0xfed7aa, false);
+  spawnAnimal(3, 3, 0xf97316, 0xfb923c, true);
+  spawnAnimal(-3, 4, 0xf8fafc, 0xfed7aa, false);
 
   const wire = new THREE.LineSegments(
     new THREE.EdgesGeometry(new THREE.BoxGeometry(1.02, 1.02, 1.02)),
@@ -943,9 +959,10 @@ const String _threeJsWorldHtml = r'''
   wire.visible = false;
   scene.add(wire);
 
-  const player = { x: 12, y: 8.5, z: 12, vy: 0, yaw: 0, pitch: -0.15, onGround: false, fly: false };
+  const player = { x: 0.5, y: 9, z: 0.5, vy: 0, yaw: 0, pitch: -0.15, onGround: false, fly: false };
   let selectedType = 'grass';
   let holdUp = false, holdDown = false;
+  updateChunks(player.x, player.z);
 
   document.querySelectorAll('.slot').forEach(el => {
     el.addEventListener('touchstart', e => {
@@ -973,81 +990,51 @@ const String _threeJsWorldHtml = r'''
     if (!player.fly && player.onGround) { player.vy = 0.22; player.onGround = false; }
   });
   btnJump.addEventListener('touchend', e => { e.stopPropagation(); holdUp = false; });
-
-   btnDown.addEventListener('touchstart', e => { e.stopPropagation(); holdDown = true; });
+  btnDown.addEventListener('touchstart', e => { e.stopPropagation(); holdDown = true; });
   btnDown.addEventListener('touchend', e => { e.stopPropagation(); holdDown = false; });
 
   let lookTouchId = null, lastX = 0, lastY = 0;
   renderer.domElement.addEventListener('touchstart', e => {
     for (const t of e.changedTouches) {
-      if (lookTouchId === null) {
-        lookTouchId = t.identifier;
-        lastX = t.clientX;
-        lastY = t.clientY;
-      }
+      if (lookTouchId === null) { lookTouchId = t.identifier; lastX = t.clientX; lastY = t.clientY; }
     }
   });
   renderer.domElement.addEventListener('touchmove', e => {
     for (const t of e.changedTouches) {
       if (t.identifier === lookTouchId) {
-        const dx = t.clientX - lastX;
-        const dy = t.clientY - lastY;
-        lastX = t.clientX;
-        lastY = t.clientY;
-        player.yaw -= dx * 0.0052;
-        player.pitch = Math.max(-1.35, Math.min(1.35, player.pitch - dy * 0.0052));
+        player.yaw -= (t.clientX - lastX) * 0.0052;
+        player.pitch = Math.max(-1.35, Math.min(1.35, player.pitch - (t.clientY - lastY) * 0.0052));
+        lastX = t.clientX; lastY = t.clientY;
       }
     }
   });
   renderer.domElement.addEventListener('touchend', e => {
-    for (const t of e.changedTouches) {
-      if (t.identifier === lookTouchId) lookTouchId = null;
-    }
+    for (const t of e.changedTouches) { if (t.identifier === lookTouchId) lookTouchId = null; }
   });
 
   let joyX = 0, joyY = 0, joyId = null;
   const joyBase = document.getElementById('joyBase');
   const joyKnob = document.getElementById('joyKnob');
-
-  joyBase.addEventListener('touchstart', e => {
-    e.stopPropagation();
-    const t = e.changedTouches[0];
-    joyId = t.identifier;
-    moveJoy(t);
-  });
-  joyBase.addEventListener('touchmove', e => {
-    e.stopPropagation();
-    for (const t of e.changedTouches) {
-      if (t.identifier === joyId) moveJoy(t);
-    }
-  });
-  joyBase.addEventListener('touchend', e => {
-    e.stopPropagation();
-    joyId = null; joyX = 0; joyY = 0;
-    joyKnob.style.left = '32px'; joyKnob.style.top = '32px';
-  });
+  joyBase.addEventListener('touchstart', e => { e.stopPropagation(); joyId = e.changedTouches[0].identifier; moveJoy(e.changedTouches[0]); });
+  joyBase.addEventListener('touchmove', e => { e.stopPropagation(); for (const t of e.changedTouches) { if (t.identifier === joyId) moveJoy(t); } });
+  joyBase.addEventListener('touchend', e => { e.stopPropagation(); joyId = null; joyX = 0; joyY = 0; joyKnob.style.left = '32px'; joyKnob.style.top = '32px'; });
 
   function moveJoy(t) {
     const r = joyBase.getBoundingClientRect();
-    const cx = r.left + r.width / 2;
-    const cy = r.top + r.height / 2;
-    let dx = t.clientX - cx;
-    let dy = t.clientY - cy;
-    const maxR = 34;
-    const d = Math.hypot(dx, dy);
+    let dx = t.clientX - (r.left + r.width / 2);
+    let dy = t.clientY - (r.top + r.height / 2);
+    const maxR = 34, d = Math.hypot(dx, dy);
     if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
     joyKnob.style.left = (32 + dx) + 'px';
     joyKnob.style.top = (32 + dy) + 'px';
-    joyX = dx / maxR;
-    joyY = dy / maxR;
+    joyX = dx / maxR; joyY = dy / maxR;
   }
 
   const raycaster = new THREE.Raycaster();
   raycaster.far = 6.0;
-
   function getTarget() {
     raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-    const hits = raycaster.intersectObjects(meshes, false);
+    const hits = raycaster.intersectObjects(Array.from(blocks.values()), false);
     return hits.length > 0 ? hits[0] : null;
   }
 
@@ -1057,14 +1044,11 @@ const String _threeJsWorldHtml = r'''
     if (!hit) return;
     const d = hit.object.userData;
     if (d.type === 'bedrock' || d.type === 'water') return;
-
     if (d.type === 'diamond') {
       if (window.BilsemBridge) window.BilsemBridge.postMessage('diamond:' + d.key);
       return;
     }
-    if (d.type === 'gold') {
-      if (window.BilsemBridge) window.BilsemBridge.postMessage('gold');
-    }
+    if (d.type === 'gold' && window.BilsemBridge) window.BilsemBridge.postMessage('gold');
     spawnParticles(d.x, d.y, d.z, d.type);
     setBlock(d.x, d.y, d.z, null, true);
   });
@@ -1075,19 +1059,15 @@ const String _threeJsWorldHtml = r'''
     if (!hit) return;
     const d = hit.object.userData;
     const n = hit.face.normal;
-    const nx = d.x + Math.round(n.x);
-    const ny = d.y + Math.round(n.y);
-    const nz = d.z + Math.round(n.z);
-
-    if (nx < 0 || nx >= WORLD_SIZE || nz < 0 || nz >= WORLD_SIZE || ny < 1 || ny > 16) return;
+    const nx = d.x + Math.round(n.x), ny = d.y + Math.round(n.y), nz = d.z + Math.round(n.z);
+    if (ny < 1 || ny > 24) return;
     if (Math.abs((nx + 0.5) - player.x) < 0.7 && Math.abs((nz + 0.5) - player.z) < 0.7 &&
         ny >= Math.floor(player.y) && ny <= Math.floor(player.y + 1.5)) return;
-
     setBlock(nx, ny, nz, selectedType, true);
   });
 
   function isSolidAt(x, y, z) {
-    const t = worldData.get(keyOf(Math.floor(x), Math.floor(y), Math.floor(z)));
+    const t = getBlockType(Math.floor(x), Math.floor(y), Math.floor(z));
     return t && t !== 'water' && t !== 'flower';
   }
 
@@ -1100,118 +1080,67 @@ const String _threeJsWorldHtml = r'''
     return false;
   }
 
-  function surfaceY(x, z) {
-    for (let y = 14; y >= 0; y--) {
-      if (isSolidAt(x, y, z)) return y + 1;
-    }
-    return 4;
-  }
-
-  let timeOfDay = 0.2;
-  const daySky = new THREE.Color(0x7dd3fc);
-  const duskSky = new THREE.Color(0xf97316);
-  const nightSky = new THREE.Color(0x0f172a);
+  let timeOfDay = 0.25, frameCount = 0;
+  const daySky = new THREE.Color(0x7dd3fc), duskSky = new THREE.Color(0xf97316), nightSky = new THREE.Color(0x0f172a);
+  const biomeTag = document.getElementById('biomeTag');
 
   function animate() {
     requestAnimationFrame(animate);
+    frameCount++;
 
-    timeOfDay += 0.00045;
-    const sunAngle = timeOfDay;
-    const sunH = Math.sin(sunAngle);
-    sunMesh.position.set(WORLD_SIZE / 2 + Math.cos(sunAngle) * 32, sunH * 30 + 6, WORLD_SIZE / 2 - 12);
+    timeOfDay += 0.0004;
+    const sunH = Math.sin(timeOfDay);
+    sunMesh.position.set(player.x + Math.cos(timeOfDay) * 26, sunH * 24 + 8, player.z - 12);
     sun.position.copy(sunMesh.position);
 
-    if (sunH > 0.15) {
-      skyColor.copy(daySky);
-      amb.intensity = 0.8;
-      sun.intensity = 0.72;
-      starMat.opacity = 0;
-    } else if (sunH > -0.15) {
-      skyColor.copy(duskSky);
-      amb.intensity = 0.52;
-      sun.intensity = 0.35;
-      starMat.opacity = 0.35;
-    } else {
-      skyColor.copy(nightSky);
-      amb.intensity = 0.32;
-      sun.intensity = 0.1;
-      starMat.opacity = 0.9;
-    }
+    if (sunH > 0.15) { skyColor.copy(daySky); amb.intensity = 0.8; sun.intensity = 0.72; }
+    else if (sunH > -0.15) { skyColor.copy(duskSky); amb.intensity = 0.52; sun.intensity = 0.35; }
+    else { skyColor.copy(nightSky); amb.intensity = 0.35; sun.intensity = 0.12; }
     scene.background = skyColor;
     scene.fog.color.copy(skyColor);
 
-    for (const c of clouds) {
-      c.position.x += 0.008;
-      if (c.position.x > WORLD_SIZE + 4) c.position.x = -4;
+    const speed = player.fly ? 0.15 : 0.095;
+    const mx = (-Math.sin(player.yaw) * (-joyY) + Math.cos(player.yaw) * joyX) * speed;
+    const mz = (-Math.cos(player.yaw) * (-joyY) - Math.sin(player.yaw) * joyX) * speed;
+
+    if (!collides(player.x + mx, player.y, player.z)) player.x += mx;
+    if (!collides(player.x, player.y, player.z + mz)) player.z += mz;
+
+    if (player.fly) {
+      let fy = (holdUp ? 0.13 : 0) + (holdDown ? -0.13 : 0);
+      if (!collides(player.x, player.y + fy, player.z)) player.y = Math.max(1.5, Math.min(26, player.y + fy));
+    } else {
+      player.vy = Math.max(-0.35, player.vy - 0.012);
+      if (!collides(player.x, player.y + player.vy, player.z)) { player.y += player.vy; player.onGround = false; }
+      else { if (player.vy < 0) player.onGround = true; player.vy = 0; }
+    }
+
+    updateChunks(player.x, player.z);
+
+    if (frameCount % 20 === 0) {
+      const b = getBiome(Math.floor(player.x), Math.floor(player.z));
+      const bName = b === 'desert' ? '🏜️ Çöl' : (b === 'snow' ? '🏔️ Karlı Dağ' : '🌲 Orman');
+      biomeTag.textContent = bName + ' • ' + Math.floor(player.x) + ', ' + Math.floor(player.z);
     }
 
     for (const a of animals) {
+      if (Math.hypot(a.position.x - player.x, a.position.z - player.z) > 16) {
+        a.position.x = player.x + (Math.random() - 0.5) * 10;
+        a.position.z = player.z + (Math.random() - 0.5) * 10;
+      }
       a.userData.timer--;
-      if (a.userData.timer <= 0) {
-        a.userData.dir = Math.random() * Math.PI * 2;
-        a.userData.timer = 60 + Math.random() * 100;
-      }
-      const ax = a.position.x + Math.sin(a.userData.dir) * 0.025;
-      const az = a.position.z + Math.cos(a.userData.dir) * 0.025;
-      if (ax > 2 && ax < WORLD_SIZE - 2 && az > 2 && az < WORLD_SIZE - 2) {
-        const sy = surfaceY(ax, az);
-        if (Math.abs(sy - a.position.y) <= 1.2) {
-          a.position.x = ax;
-          a.position.z = az;
-          a.position.y = sy;
-          a.rotation.y = a.userData.dir;
-        } else {
-          a.userData.dir += Math.PI;
-        }
-      } else {
-        a.userData.dir += Math.PI;
-      }
+      if (a.userData.timer <= 0) { a.userData.dir = Math.random() * Math.PI * 2; a.userData.timer = 60 + Math.random() * 80; }
+      a.position.x += Math.sin(a.userData.dir) * 0.025;
+      a.position.z += Math.cos(a.userData.dir) * 0.025;
+      a.position.y = getTerrainHeight(Math.floor(a.position.x), Math.floor(a.position.z), getBiome(Math.floor(a.position.x), Math.floor(a.position.z))) + 1;
+      a.rotation.y = a.userData.dir;
     }
 
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
-      p.position.x += p.userData.vx;
-      p.position.y += p.userData.vy;
-      p.position.z += p.userData.vz;
-      p.userData.vy -= 0.01;
-      p.userData.life--;
-      if (p.userData.life <= 0) {
-        scene.remove(p);
-        particles.splice(i, 1);
-      }
-    }
-
-    const speed = player.fly ? 0.13 : 0.09;
-    const fwdX = -Math.sin(player.yaw);
-    const fwdZ = -Math.cos(player.yaw);
-    const rightX = Math.cos(player.yaw);
-    const rightZ = -Math.sin(player.yaw);
-
-    const mx = (fwdX * (-joyY) + rightX * joyX) * speed;
-    const mz = (fwdZ * (-joyY) + rightZ * joyX) * speed;
-
-    const nx = Math.max(0.5, Math.min(WORLD_SIZE - 0.5, player.x + mx));
-    if (!collides(nx, player.y, player.z)) player.x = nx;
-
-    const nz = Math.max(0.5, Math.min(WORLD_SIZE - 0.5, player.z + mz));
-    if (!collides(player.x, player.y, nz)) player.z = nz;
-
-    if (player.fly) {
-      let fy = 0;
-      if (holdUp) fy = 0.12;
-      if (holdDown) fy = -0.12;
-      const ny = Math.max(1.5, Math.min(18, player.y + fy));
-      if (!collides(player.x, ny, player.z)) player.y = ny;
-    } else {
-      player.vy = Math.max(-0.35, player.vy - 0.012);
-      const ny = player.y + player.vy;
-      if (!collides(player.x, ny, player.z)) {
-        player.y = ny;
-        player.onGround = false;
-      } else {
-        if (player.vy < 0) player.onGround = true;
-        player.vy = 0;
-      }
+      p.position.x += p.userData.vx; p.position.y += p.userData.vy; p.position.z += p.userData.vz;
+      p.userData.vy -= 0.01; p.userData.life--;
+      if (p.userData.life <= 0) { scene.remove(p); particles.splice(i, 1); }
     }
 
     camera.position.set(player.x, player.y + 1.48, player.z);
@@ -1220,12 +1149,8 @@ const String _threeJsWorldHtml = r'''
     camera.rotation.x = player.pitch;
 
     const hit = getTarget();
-    if (hit) {
-      wire.visible = true;
-      wire.position.copy(hit.object.position);
-    } else {
-      wire.visible = false;
-    }
+    wire.visible = !!hit;
+    if (hit) wire.position.copy(hit.object.position);
 
     renderer.render(scene, camera);
   }
