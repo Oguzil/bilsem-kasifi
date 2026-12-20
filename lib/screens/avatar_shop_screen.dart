@@ -8,6 +8,7 @@ class AvatarItem {
   final String gender; // 'girl' | 'boy'
   final int price;
   final String badgeEmoji;
+  final String fileName;
 
   const AvatarItem({
     required this.id,
@@ -15,9 +16,10 @@ class AvatarItem {
     required this.gender,
     required this.price,
     required this.badgeEmoji,
+    required this.fileName,
   });
 
-  String get assetPath => 'assets/avatars/$id.png';
+  String get assetPath => 'assets/avatars/$fileName';
 }
 
 class GearItem {
@@ -38,33 +40,201 @@ class GearItem {
 
 class AvatarShopCatalog {
   static const List<AvatarItem> girlAvatars = [
-    AvatarItem(id: 'girl_pearl_diver', name: 'İnci Dalgıcı', gender: 'girl', price: 0, badgeEmoji: '🦪'),
-    AvatarItem(id: 'girl_coral_princess', name: 'Mercan Prensesi', gender: 'girl', price: 100, badgeEmoji: '🪸'),
-    AvatarItem(id: 'girl_shell_keeper', name: 'Sedef Muhafızı', gender: 'girl', price: 120, badgeEmoji: '🐚'),
-    AvatarItem(id: 'girl_lagoon_fairy', name: 'Lagün Perisi', gender: 'girl', price: 150, badgeEmoji: '🫧'),
-    AvatarItem(id: 'girl_jelly_glow', name: 'Denizanası Işığı', gender: 'girl', price: 180, badgeEmoji: '🎐'),
-    AvatarItem(id: 'girl_seahorse_rider', name: 'Denizatlı Kaşif', gender: 'girl', price: 200, badgeEmoji: '🌊'),
-    AvatarItem(id: 'girl_wave_surfer', name: 'Dalga Sörfçüsü', gender: 'girl', price: 220, badgeEmoji: '🏄‍♀️'),
-    AvatarItem(id: 'girl_starfish_gem', name: 'Denizyıldızı', gender: 'girl', price: 250, badgeEmoji: '⭐'),
-    AvatarItem(id: 'girl_mermaid_scholar', name: 'Resif Bilgini', gender: 'girl', price: 280, badgeEmoji: '📚'),
-    AvatarItem(id: 'girl_aqua_captain', name: 'Aqua Kaptan', gender: 'girl', price: 320, badgeEmoji: '⚓'),
-    AvatarItem(id: 'girl_moon_pearl', name: 'Ay İncisi', gender: 'girl', price: 360, badgeEmoji: '🌙'),
-    AvatarItem(id: 'girl_reef_guardian', name: 'Resif Koruyucusu', gender: 'girl', price: 400, badgeEmoji: '👑'),
+    AvatarItem(
+      id: 'girl_shell_princess',
+      name: 'Sedef Prensesi',
+      gender: 'girl',
+      price: 0,
+      badgeEmoji: '🐚',
+      fileName: 'kiz_avatar_01_duzeltilmis.png',
+    ),
+    AvatarItem(
+      id: 'girl_golden_wave',
+      name: 'Altın Dalga',
+      gender: 'girl',
+      price: 100,
+      badgeEmoji: '🦪',
+      fileName: 'kiz_avatar_02_duzeltilmis.png',
+    ),
+    AvatarItem(
+      id: 'girl_starfish_fairy',
+      name: 'Denizyıldızı Perisi',
+      gender: 'girl',
+      price: 120,
+      badgeEmoji: '⭐',
+      fileName: 'kiz_avatar_03_duzeltilmis.png',
+    ),
+    AvatarItem(
+      id: 'girl_deep_diver',
+      name: 'Derin Dalgıç Kız',
+      gender: 'girl',
+      price: 150,
+      badgeEmoji: '🤿',
+      fileName: 'kiz_avatar_04_duzeltilmis.png',
+    ),
+    AvatarItem(
+      id: 'girl_coral_queen',
+      name: 'Mercan Kraliçesi',
+      gender: 'girl',
+      price: 180,
+      badgeEmoji: '🪸',
+      fileName: 'kiz_avatar_05_duzeltilmis.png',
+    ),
+    AvatarItem(
+      id: 'girl_pearl_cradle',
+      name: 'İnci Kucağı',
+      gender: 'girl',
+      price: 200,
+      badgeEmoji: '🫧',
+      fileName: 'kiz_avatar_06_duzeltilmis.png',
+    ),
+    AvatarItem(
+      id: 'girl_lavender_queen',
+      name: 'Lavanta Kraliçe',
+      gender: 'girl',
+      price: 220,
+      badgeEmoji: '👑',
+      fileName: 'kiz_avatar_07_duzeltilmis.png',
+    ),
+    AvatarItem(
+      id: 'girl_jelly_glow',
+      name: 'Işıklı Denizanası',
+      gender: 'girl',
+      price: 250,
+      badgeEmoji: '🎐',
+      fileName: 'kiz_avatar_08_duzeltilmis.png',
+    ),
+    AvatarItem(
+      id: 'girl_scholar_pearl',
+      name: 'Bilge İnci',
+      gender: 'girl',
+      price: 280,
+      badgeEmoji: '📚',
+      fileName: 'kiz_avatar_09_duzeltilmis.png',
+    ),
+    AvatarItem(
+      id: 'girl_lagoon_dream',
+      name: 'Lagün Rüyası',
+      gender: 'girl',
+      price: 320,
+      badgeEmoji: '🌊',
+      fileName: 'kiz_avatar_10_duzeltilmis.png',
+    ),
+    AvatarItem(
+      id: 'girl_coral_light',
+      name: 'Mercan Işığı',
+      gender: 'girl',
+      price: 360,
+      badgeEmoji: '✨',
+      fileName: 'kiz_avatar_11_duzeltilmis.png',
+    ),
+    AvatarItem(
+      id: 'girl_seahorse_fairy',
+      name: 'Denizatlı Peri',
+      gender: 'girl',
+      price: 400,
+      badgeEmoji: '👑',
+      fileName: 'kiz_avatar_12_duzeltilmis.png',
+    ),
   ];
 
   static const List<AvatarItem> boyAvatars = [
-    AvatarItem(id: 'boy_deep_diver', name: 'Derin Dalgıç', gender: 'boy', price: 0, badgeEmoji: '🤿'),
-    AvatarItem(id: 'boy_bathysphere_pilot', name: 'Batiskaf Pilotu', gender: 'boy', price: 100, badgeEmoji: '🛸'),
-    AvatarItem(id: 'boy_trident_scout', name: 'Üç Dişli İzci', gender: 'boy', price: 120, badgeEmoji: '🔱'),
-    AvatarItem(id: 'boy_manta_rider', name: 'Vatoz Sürücüsü', gender: 'boy', price: 150, badgeEmoji: '🌊'),
-    AvatarItem(id: 'boy_anchor_captain', name: 'Çapa Kaptan', gender: 'boy', price: 180, badgeEmoji: '⚓'),
-    AvatarItem(id: 'boy_sonar_tech', name: 'Sonar Kaşifi', gender: 'boy', price: 200, badgeEmoji: '📡'),
-    AvatarItem(id: 'boy_shark_fin', name: 'Mavi Köpekbalığı', gender: 'boy', price: 220, badgeEmoji: '🦈'),
-    AvatarItem(id: 'boy_reef_ranger', name: 'Resif Korucusu', gender: 'boy', price: 250, badgeEmoji: '🧭'),
-    AvatarItem(id: 'boy_pearl_hunter', name: 'İnci Avcısı', gender: 'boy', price: 280, badgeEmoji: '🦪'),
-    AvatarItem(id: 'boy_abyss_watcher', name: 'Uçurum Gözcüsü', gender: 'boy', price: 320, badgeEmoji: '🔦'),
-    AvatarItem(id: 'boy_compass_sailor', name: 'Pusula Denizcisi', gender: 'boy', price: 360, badgeEmoji: '🗺️'),
-    AvatarItem(id: 'boy_leviathan_ace', name: 'Derinlik Ustası', gender: 'boy', price: 400, badgeEmoji: '👑'),
+    AvatarItem(
+      id: 'boy_pearl_prince',
+      name: 'Sedef Prens',
+      gender: 'boy',
+      price: 0,
+      badgeEmoji: '👑',
+      fileName: 'erkek_avatar_01_duzeltilmis.png',
+    ),
+    AvatarItem(
+      id: 'boy_deep_diver',
+      name: 'Derin Dalgıç',
+      gender: 'boy',
+      price: 100,
+      badgeEmoji: '🤿',
+      fileName: 'erkek_avatar_02_duzeltilmis.png',
+    ),
+    AvatarItem(
+      id: 'boy_pearl_hood',
+      name: 'İnci Kapüşonlu',
+      gender: 'boy',
+      price: 120,
+      badgeEmoji: '🦪',
+      fileName: 'erkek_avatar_03_duzeltilmis.png',
+    ),
+    AvatarItem(
+      id: 'boy_trident_guard',
+      name: 'Resif Muhafızı',
+      gender: 'boy',
+      price: 150,
+      badgeEmoji: '🔱',
+      fileName: 'erkek_avatar_04_duzeltilmis.png',
+    ),
+    AvatarItem(
+      id: 'boy_captain_scope',
+      name: 'Dürbünlü Kaptan',
+      gender: 'boy',
+      price: 180,
+      badgeEmoji: '⚓',
+      fileName: 'erkek_avatar_05_duzeltilmis.png',
+    ),
+    AvatarItem(
+      id: 'boy_wave_dj',
+      name: 'Melodi Dalgıcı',
+      gender: 'boy',
+      price: 200,
+      badgeEmoji: '🎵',
+      fileName: 'erkek_avatar_06_duzeltilmis.png',
+    ),
+    AvatarItem(
+      id: 'boy_silver_king',
+      name: 'Gümüş Kral',
+      gender: 'boy',
+      price: 220,
+      badgeEmoji: '👑',
+      fileName: 'erkek_avatar_07_duzeltilmis.png',
+    ),
+    AvatarItem(
+      id: 'boy_jelly_wanderer',
+      name: 'Denizanası Gezgini',
+      gender: 'boy',
+      price: 250,
+      badgeEmoji: '🎐',
+      fileName: 'erkek_avatar_08_duzeltilmis.png',
+    ),
+    AvatarItem(
+      id: 'boy_scholar_diver',
+      name: 'Bilge Kaşif',
+      gender: 'boy',
+      price: 280,
+      badgeEmoji: '📚',
+      fileName: 'erkek_avatar_09_duzeltilmis.png',
+    ),
+    AvatarItem(
+      id: 'boy_tide_seer',
+      name: 'Dalga Kahini',
+      gender: 'boy',
+      price: 320,
+      badgeEmoji: '🫧',
+      fileName: 'erkek_avatar_10_duzeltilmis.png',
+    ),
+    AvatarItem(
+      id: 'boy_coral_explorer',
+      name: 'Mercan Gezgini',
+      gender: 'boy',
+      price: 360,
+      badgeEmoji: '🧭',
+      fileName: 'erkek_avatar_11_duzeltilmis.png',
+    ),
+    AvatarItem(
+      id: 'boy_dolphin_buddy',
+      name: 'Yunus Dostu',
+      gender: 'boy',
+      price: 400,
+      badgeEmoji: '🐬',
+      fileName: 'erkek_avatar_12_duzeltilmis.png',
+    ),
   ];
 
   static List<AvatarItem> allAvatars() => [...girlAvatars, ...boyAvatars];
@@ -281,7 +451,7 @@ class _AvatarShopScreenState extends State<AvatarShopScreen> {
                     children: [
                       Text(
                         AvatarShopCatalog.findById(widget.selectedAvatar)?.name ??
-                            'Sedef Kaşif',
+                            'Sedef Prensesi',
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 16,
