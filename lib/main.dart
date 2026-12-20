@@ -33,7 +33,7 @@ class BilsemKasifiApp extends StatelessWidget {
       builder: (context, child) {
         final mq = MediaQuery.of(context);
         return MediaQuery(
-          data: mq.copyWith(textScaler: const TextScaler.linear(1.16)),
+          data: mq.copyWith(textScaler: const TextScaler.linear(1.04)),
           child: child!,
         );
       },
@@ -50,11 +50,15 @@ class MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<MainShell> {
-  static const int _gameCooldownMs = 3 * 60 * 60 * 1000; // 3 saat
+  static const int _gameCooldownMs = 3 * 60 * 60 * 1000;
   static const int _gameRequiredQuestions = 40;
   static const String _kWinStart = 'mine3d_window_start_ms';
   static const String _kRemSec = 'mine3d_remaining_sec';
   static const String _kCycleSolved = 'mine3d_cycle_solved';
+
+  static const String _bannerAsset = 'assets/ui/home_banner.png';
+  static const String _dailyKarmaAsset = 'assets/ui/daily_karma_bg.png';
+  static const String _islandMapAsset = 'assets/ui/island_map_bg.png';
 
   int _tab = 0;
   int _grade = 1;
@@ -606,6 +610,18 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
+  Widget _uiBgImage(String assetPath) {
+    return Positioned.fill(
+      child: IgnorePointer(
+        child: Image.asset(
+          assetPath,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+        ),
+      ),
+    );
+  }
+
   Widget _buildMapTab() {
     final todayKey = _todayKey();
     final todayLog = _dailyLogs[todayKey];
@@ -614,113 +630,175 @@ class _MainShellState extends State<MainShell> {
     final discover = _todayDiscoverCard();
     final discoverClaimed = _lastDiscoverDate == todayKey;
 
-    return Column(
+    return Stack(
       children: [
-        Container(
-          margin: const EdgeInsets.fromLTRB(14, 12, 14, 6),
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: const Color(0xFFFFF4DC),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFFD4A373), width: 2),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        _uiBgImage(_islandMapAsset),
+        Column(
+          children: [
+            Container(
+              margin: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF4DC).withAlpha(242),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: const Color(0xFFD4A373), width: 2),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    '🧭 Günlük Keşfet Kartı',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w900,
-                      color: Color(0xFF582F0E),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        '🧭 Günlük Keşfet Kartı',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFF582F0E),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF3C7),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          discover.$3.title,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                            color: Color(0xFFB45309),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${discover.$1}: ${discover.$2}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF334155),
+                      height: 1.3,
                     ),
                   ),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFEF3C7),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      discover.$3.title,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w900,
-                        color: Color(0xFFB45309),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.tonal(
+                          onPressed:
+                              discoverClaimed ? null : _claimDiscoverBonus,
+                          child: Text(
+                            discoverClaimed ? 'Bonus Alındı ✓' : '+25 ⭐ Al',
+                            style: const TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.w900),
+                          ),
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFF2D6A4F),
+                          ),
+                          onPressed: () => _startQuiz(
+                            title: 'Keşfet: ${discover.$3.title}',
+                            category: discover.$3,
+                            count: 5,
+                          ),
+                          child: const Text(
+                            '5 Soru Çöz',
+                            style: TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.w900),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
-              Text(
-                '${discover.$1}: ${discover.$2}',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF334155),
-                  height: 1.35,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Row(
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+              child: Row(
                 children: [
                   Expanded(
-                    child: FilledButton.tonal(
-                      onPressed: discoverClaimed ? null : _claimDiscoverBonus,
-                      child: Text(
-                        discoverClaimed ? 'Bonus Alındı ✓' : '+25 ⭐ Al',
-                        style: const TextStyle(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: Colors.white.withAlpha(235),
+                        foregroundColor: const Color(0xFF0C4A6E),
+                        side: const BorderSide(color: Color(0xFF0284C7)),
+                      ),
+                      icon: const Text('🧠'),
+                      label: const Text(
+                        'Sıra Hafıza',
+                        style: TextStyle(
                             fontSize: 12, fontWeight: FontWeight.w900),
+                      ),
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => SequenceMemoryScreen(
+                            grade: _grade,
+                            onEarnStars: _earnBonusStars,
+                          ),
+                        ),
                       ),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF2D6A4F),
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: Colors.white.withAlpha(235),
+                        foregroundColor: const Color(0xFF065F46),
+                        side: const BorderSide(color: Color(0xFF059669)),
                       ),
-                      onPressed: () => _startQuiz(
-                        title: 'Keşfet: ${discover.$3.title}',
-                        category: discover.$3,
-                        count: 5,
-                      ),
-                      child: const Text(
-                        '5 Soru Çöz',
+                      icon: const Text('🗺️'),
+                      label: const Text(
+                        'Labirent',
                         style: TextStyle(
                             fontSize: 12, fontWeight: FontWeight.w900),
+                      ),
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => MazePathScreen(
+                            grade: _grade,
+                            onEarnStars: _earnBonusStars,
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ],
               ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: TreasureMapScreen(
-            grade: _grade,
-            stars: _stars,
-            streakDays: _streakDays,
-            totalAnswered: _totalAnswered,
-            todayTotal: todayTotal,
-            todayCorrect: todayCorrect,
-            solvedCountOf: _totalSolvedAcrossGrades,
-            claimedRewards: _claimedMapRewards,
-            dailyChestClaimed: _lastDailyChestDate == todayKey,
-            onClaimIslandReward: _claimIslandReward,
-            onClaimDailyChest: _claimDailyChest,
-            onStartIslandQuiz: (title, cat, count) => _startQuiz(
-              title: title,
-              category: cat,
-              count: count,
             ),
-          ),
+            Expanded(
+              child: TreasureMapScreen(
+                grade: _grade,
+                stars: _stars,
+                streakDays: _streakDays,
+                totalAnswered: _totalAnswered,
+                todayTotal: todayTotal,
+                todayCorrect: todayCorrect,
+                solvedCountOf: _totalSolvedAcrossGrades,
+                claimedRewards: _claimedMapRewards,
+                dailyChestClaimed: _lastDailyChestDate == todayKey,
+                onClaimIslandReward: _claimIslandReward,
+                onClaimDailyChest: _claimDailyChest,
+                onStartIslandQuiz: (title, cat, count) => _startQuiz(
+                  title: title,
+                  category: cat,
+                  count: count,
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -739,23 +817,23 @@ class _MainShellState extends State<MainShell> {
     return Scaffold(
       body: SafeArea(child: pages[_tab]),
       bottomNavigationBar: Container(
-        margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+        margin: const EdgeInsets.fromLTRB(10, 0, 10, 8),
         decoration: BoxDecoration(
           color: const Color(0xFFFFFBF2),
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(22),
           border: Border.all(color: const Color(0xFFE6D5B8), width: 2),
           boxShadow: [
             BoxShadow(
               color: const Color(0xFF7F4F24).withAlpha(35),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
             ),
           ],
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(20),
           child: NavigationBar(
-            height: 64,
+            height: 60,
             backgroundColor: const Color(0xFFFFFBF2),
             indicatorColor: const Color(0xFFFDE68A),
             selectedIndex: _tab,
@@ -816,139 +894,143 @@ class _MainShellState extends State<MainShell> {
     final streak = _streakDays;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 18),
       children: [
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF2D6A4F), Color(0xFF40916C), Color(0xFF52B788)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(26),
-            border: const Border(
-              bottom: BorderSide(color: Color(0xFF1B4332), width: 5),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF1B4332).withAlpha(50),
-                blurRadius: 12,
-                offset: const Offset(0, 5),
-              ),
-            ],
-          ),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  _topPill('⭐ $_stars', const Color(0xFFFEF3C7),
-                      const Color(0xFFB45309)),
-                  const SizedBox(width: 6),
-                  _topPill('🔥 $streak Gün', const Color(0xFFFFEDD5),
-                      const Color(0xFFC2410C)),
-                  const Spacer(),
-                  _topPill('🏆 Sv. $explorerLevel', const Color(0xFFDCFCE7),
-                      const Color(0xFF15803D)),
-                  const SizedBox(width: 4),
-                  InkWell(
-                    onTap: () {
-                      setState(() => _soundEnabled = !_soundEnabled);
-                      _saveData();
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withAlpha(45),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        _soundEnabled
-                            ? Icons.volume_up_rounded
-                            : Icons.volume_off_rounded,
-                        color: Colors.white,
-                        size: 18,
-                      ),
-                    ),
-                  ),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(24),
+          child: Container(
+            padding: const EdgeInsets.all(13),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [
+                  Color(0xFF2D6A4F),
+                  Color(0xFF40916C),
+                  Color(0xFF52B788),
                 ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
               ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  GestureDetector(
-                    onTap: _openShop,
-                    child: AvatarBadge(
-                      avatarId: _selectedAvatar,
-                      hatId: _selectedHat,
-                      glassesId: _selectedGlasses,
-                      frameId: _selectedFrame,
-                      size: 66,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+              border: const Border(
+                bottom: BorderSide(color: Color(0xFF1B4332), width: 4),
+              ),
+            ),
+            child: Stack(
+              children: [
+                _uiBgImage(_bannerAsset),
+                Column(
+                  children: [
+                    Row(
                       children: [
-                        const Text(
-                          '🧭 BİLSEM Kaşifi',
-                          style: TextStyle(
-                            color: Color(0xFFFFF8E7),
-                            fontSize: 20,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 0.3,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              'Seviye $explorerLevel Kaşif',
-                              style: const TextStyle(
-                                color: Color(0xFFD8F3DC),
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                              ),
+                        _topPill('⭐ $_stars', const Color(0xFFFEF3C7),
+                            const Color(0xFFB45309)),
+                        const SizedBox(width: 6),
+                        _topPill('🔥 $streak Gün', const Color(0xFFFFEDD5),
+                            const Color(0xFFC2410C)),
+                        const Spacer(),
+                        _topPill('🏆 Sv. $explorerLevel', const Color(0xFFDCFCE7),
+                            const Color(0xFF15803D)),
+                        const SizedBox(width: 4),
+                        InkWell(
+                          onTap: () {
+                            setState(() => _soundEnabled = !_soundEnabled);
+                            _saveData();
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.all(5),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withAlpha(55),
+                              shape: BoxShape.circle,
                             ),
-                            Text(
-                              '${_totalCorrect % 25}/25 Doğru',
-                              style: const TextStyle(
-                                color: Color(0xFFFEF08A),
-                                fontSize: 11,
-                                fontWeight: FontWeight.w900,
-                              ),
+                            child: Icon(
+                              _soundEnabled
+                                  ? Icons.volume_up_rounded
+                                  : Icons.volume_off_rounded,
+                              color: Colors.white,
+                              size: 17,
                             ),
-                          ],
-                        ),
-                        const SizedBox(height: 5),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: LinearProgressIndicator(
-                            value: levelProgress,
-                            minHeight: 9,
-                            backgroundColor: const Color(0xFF1B4332),
-                            valueColor:
-                                const AlwaysStoppedAnimation(Color(0xFFFACC15)),
                           ),
                         ),
                       ],
                     ),
-                  ),
-                ],
-              ),
-            ],
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        GestureDetector(
+                          onTap: _openShop,
+                          child: AvatarBadge(
+                            avatarId: _selectedAvatar,
+                            hatId: _selectedHat,
+                            glassesId: _selectedGlasses,
+                            frameId: _selectedFrame,
+                            size: 62,
+                          ),
+                        ),
+                        const SizedBox(width: 11),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                '🧭 BİLSEM Kaşifi',
+                                style: TextStyle(
+                                  color: Color(0xFFFFF8E7),
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    'Seviye $explorerLevel Kaşif',
+                                    style: const TextStyle(
+                                      color: Color(0xFFD8F3DC),
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${_totalCorrect % 25}/25 Doğru',
+                                    style: const TextStyle(
+                                      color: Color(0xFFFEF08A),
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: LinearProgressIndicator(
+                                  value: levelProgress,
+                                  minHeight: 8,
+                                  backgroundColor: const Color(0xFF1B4332),
+                                  valueColor: const AlwaysStoppedAnimation(
+                                      Color(0xFFFACC15)),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         Container(
-          padding: const EdgeInsets.all(5),
+          padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
             color: const Color(0xFF6F4518),
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(16),
             border: const Border(
-              bottom: BorderSide(color: Color(0xFF4A2C0F), width: 4),
+              bottom: BorderSide(color: Color(0xFF4A2C0F), width: 3),
             ),
           ),
           child: Row(
@@ -961,18 +1043,12 @@ class _MainShellState extends State<MainShell> {
                     _saveData();
                   },
                   child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    padding: const EdgeInsets.symmetric(vertical: 9),
+                    duration: const Duration(milliseconds: 160),
+                    padding: const EdgeInsets.symmetric(vertical: 8),
                     decoration: BoxDecoration(
                       color:
                           active ? const Color(0xFFF59E0B) : Colors.transparent,
-                      borderRadius: BorderRadius.circular(13),
-                      border: active
-                          ? const Border(
-                              bottom: BorderSide(
-                                  color: Color(0xFFB45309), width: 3),
-                            )
-                          : null,
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     alignment: Alignment.center,
                     child: Text(
@@ -991,93 +1067,93 @@ class _MainShellState extends State<MainShell> {
             }).toList(),
           ),
         ),
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: const Color(0xFFFFF4DC),
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: const Color(0xFFD4A373), width: 2.5),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFFB08968).withAlpha(45),
-                blurRadius: 8,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              GestureDetector(
-                onTap: () => setState(() => _tab = 1),
-                child: Container(
-                  width: 54,
-                  height: 54,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFDE68A),
-                    borderRadius: BorderRadius.circular(16),
-                    border:
-                        Border.all(color: const Color(0xFFF59E0B), width: 2),
-                  ),
-                  alignment: Alignment.center,
-                  child: const Text('🗺️', style: TextStyle(fontSize: 28)),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+        const SizedBox(height: 10),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF4DC),
+              border: Border.all(color: const Color(0xFFD4A373), width: 2),
+            ),
+            child: Stack(
+              children: [
+                _uiBgImage(_dailyKarmaAsset),
+                Row(
                   children: [
-                    const Text(
-                      'GÜNLÜK KARMA',
-                      style: TextStyle(
-                        color: Color(0xFF7F4F24),
-                        fontSize: 15,
-                        fontWeight: FontWeight.w900,
+                    GestureDetector(
+                      onTap: () => setState(() => _tab = 1),
+                      child: Container(
+                        width: 50,
+                        height: 50,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFDE68A),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                              color: const Color(0xFFF59E0B), width: 2),
+                        ),
+                        alignment: Alignment.center,
+                        child: const Text('🗺️', style: TextStyle(fontSize: 26)),
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '$_grade. Sınıf • 9 Soruluk Hazine Görevi',
-                      style: const TextStyle(
-                        color: Color(0xFF9C6644),
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'GÜNLÜK KARMA',
+                            style: TextStyle(
+                              color: Color(0xFF7F4F24),
+                              fontSize: 14,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          Text(
+                            '$_grade. Sınıf • 9 Soruluk Hazine Görevi',
+                            style: const TextStyle(
+                              color: Color(0xFF9C6644),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    GestureDetector(
+                      onTap: () => _startQuiz(
+                        title: 'Günlük Karma ($_grade. Sınıf)',
+                        count: 9,
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 13, vertical: 9),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEF4444),
+                          borderRadius: BorderRadius.circular(13),
+                          border: const Border(
+                            bottom:
+                                BorderSide(color: Color(0xFFB91C1C), width: 3),
+                          ),
+                        ),
+                        child: const Text(
+                          'Başla! 🚀',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 12,
+                          ),
+                        ),
                       ),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(width: 8),
-              GestureDetector(
-                onTap: () => _startQuiz(
-                  title: 'Günlük Karma ($_grade. Sınıf)',
-                  count: 9,
-                ),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEF4444),
-                    borderRadius: BorderRadius.circular(14),
-                    border: const Border(
-                      bottom: BorderSide(color: Color(0xFFB91C1C), width: 4),
-                    ),
-                  ),
-                  child: const Text(
-                    'Başla! 🚀',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 13,
-                    ),
-                  ),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         Row(
           children: [
             Expanded(
@@ -1124,131 +1200,28 @@ class _MainShellState extends State<MainShell> {
             ),
           ],
         ),
-        const SizedBox(height: 10),
-        GestureDetector(
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => SequenceMemoryScreen(
-                  grade: _grade,
-                  onEarnStars: _earnBonusStars,
-                ),
-              ),
-            );
-          },
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFE0F2FE),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFF0284C7), width: 2),
-            ),
-            child: const Row(
-              children: [
-                Text('🧠', style: TextStyle(fontSize: 24)),
-                SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Sıra Hafıza & Olay Sıralama',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w900,
-                          color: Color(0xFF0C4A6E),
-                        ),
-                      ),
-                      Text(
-                        'Kısa süreli sıra ezberleme ve mantık dizilimi',
-                        style:
-                            TextStyle(fontSize: 11, color: Color(0xFF0369A1)),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(Icons.arrow_forward_ios_rounded,
-                    size: 16, color: Color(0xFF0284C7)),
-              ],
+        const SizedBox(height: 14),
+        const Center(
+          child: Text(
+            '✨ 15 BİLSEM MACERASI ✨',
+            style: TextStyle(
+              color: Color(0xFF582F0E),
+              fontSize: 15,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 0.5,
             ),
           ),
         ),
-        const SizedBox(height: 10),
-        GestureDetector(
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => MazePathScreen(
-                  grade: _grade,
-                  onEarnStars: _earnBonusStars,
-                ),
-              ),
-            );
-          },
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFECFDF5),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFF059669), width: 2),
-            ),
-            child: const Row(
-              children: [
-                Text('🗺️', style: TextStyle(fontSize: 24)),
-                SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Yol Bulma (Labirent)',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w900,
-                          color: Color(0xFF065F46),
-                        ),
-                      ),
-                      Text(
-                        'Engelleri aşarak hazineye giden rotayı bul',
-                        style:
-                            TextStyle(fontSize: 11, color: Color(0xFF047857)),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(Icons.arrow_forward_ios_rounded,
-                    size: 16, color: Color(0xFF059669)),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 18),
-        const Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              '✨ 15 BİLSEM MACERASI ✨',
-              style: TextStyle(
-                color: Color(0xFF582F0E),
-                fontSize: 16,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 0.6,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: QuestionCategory.values.length,
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: isWide ? 3 : 2,
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 10,
-            childAspectRatio: isWide ? 1.25 : 1.02,
+            crossAxisSpacing: 9,
+            mainAxisSpacing: 9,
+            childAspectRatio: isWide ? 1.25 : 1.05,
           ),
           itemBuilder: (_, i) {
             final cat = QuestionCategory.values[i];
@@ -1264,7 +1237,7 @@ class _MainShellState extends State<MainShell> {
                 count: 10,
               ),
               child: Container(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(11),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: [
@@ -1274,17 +1247,10 @@ class _MainShellState extends State<MainShell> {
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
-                  borderRadius: BorderRadius.circular(22),
+                  borderRadius: BorderRadius.circular(20),
                   border: Border(
-                    bottom: BorderSide(color: darkBorder, width: 5),
+                    bottom: BorderSide(color: darkBorder, width: 4),
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: darkBorder.withAlpha(55),
-                      blurRadius: 6,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1294,18 +1260,18 @@ class _MainShellState extends State<MainShell> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Container(
-                          width: 38,
-                          height: 38,
+                          width: 36,
+                          height: 36,
                           decoration: BoxDecoration(
                             color: Colors.white.withAlpha(235),
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(11),
                           ),
                           alignment: Alignment.center,
                           child: _catIcon(cat),
                         ),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 7, vertical: 3),
+                              horizontal: 7, vertical: 2),
                           decoration: BoxDecoration(
                             color: Colors.black.withAlpha(55),
                             borderRadius: BorderRadius.circular(10),
@@ -1327,7 +1293,7 @@ class _MainShellState extends State<MainShell> {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 14,
+                        fontSize: 13.5,
                         fontWeight: FontWeight.w900,
                       ),
                     ),
@@ -1344,13 +1310,13 @@ class _MainShellState extends State<MainShell> {
                                 Color(0xFFFEF08A)),
                           ),
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 5),
                         SizedBox(
-                          height: 28,
+                          height: 26,
                           child: FilledButton.tonal(
                             style: FilledButton.styleFrom(
                               padding:
-                                  const EdgeInsets.symmetric(horizontal: 10),
+                                  const EdgeInsets.symmetric(horizontal: 9),
                               backgroundColor: Colors.white.withAlpha(230),
                               foregroundColor: darkBorder,
                             ),
@@ -1392,10 +1358,10 @@ class _MainShellState extends State<MainShell> {
 
   Widget _topPill(String text, Color bg, Color fg) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(11),
       ),
       child: Text(
         text,
@@ -1419,33 +1385,26 @@ class _MainShellState extends State<MainShell> {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        height: 106,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+        height: 98,
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 9),
         decoration: BoxDecoration(
           color: topColor,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(18),
           border: Border(
-            bottom: BorderSide(color: bottomColor, width: 5),
+            bottom: BorderSide(color: bottomColor, width: 4),
           ),
-          boxShadow: [
-            BoxShadow(
-              color: bottomColor.withAlpha(55),
-              blurRadius: 6,
-              offset: const Offset(0, 3),
-            ),
-          ],
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(icon, style: const TextStyle(fontSize: 22)),
+            Text(icon, style: const TextStyle(fontSize: 21)),
             Text(
               title,
               textAlign: TextAlign.center,
               style: const TextStyle(
                 color: Colors.white,
                 fontWeight: FontWeight.w900,
-                fontSize: 12,
+                fontSize: 11.5,
                 height: 1.1,
               ),
             ),
