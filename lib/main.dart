@@ -453,11 +453,15 @@ class _MainShellState extends State<MainShell> {
       final k = _key(_grade, cat);
       final solved = _solvedMap[k] ?? const <int>{};
       final excluded = usedByCat.putIfAbsent(cat.index, () => <int>{});
+      final catAcc = _catAccuracy(cat);
+      final catTot = _catTotal[k] ?? 0;
       final qId = QuestionEngine.pickUnsolvedForSlot(
         solvedIds: solved,
         slotIndex: i,
         totalCount: count,
         excludeIds: excluded,
+        categoryAccuracy: catAcc,
+        categoryTotalAnswered: catTot,
       );
       excluded.add(qId);
       questions.add(
@@ -593,7 +597,6 @@ class _MainShellState extends State<MainShell> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
       children: [
-        // 1) KAŞİF ORMANI ÜST BANNER
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -718,8 +721,6 @@ class _MainShellState extends State<MainShell> {
           ),
         ),
         const SizedBox(height: 12),
-
-        // 2) AHŞAP / ALTIN SINIF SEÇİCİ
         Container(
           padding: const EdgeInsets.all(5),
           decoration: BoxDecoration(
@@ -770,8 +771,6 @@ class _MainShellState extends State<MainShell> {
           ),
         ),
         const SizedBox(height: 12),
-
-        // 3) HAZİNE HARİTASI - GÜNLÜK KARMA KARTI
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -858,8 +857,6 @@ class _MainShellState extends State<MainShell> {
           ),
         ),
         const SizedBox(height: 12),
-
-        // 4) 3'LÜ 3D MACERA BUTONLARI
         Row(
           children: [
             Expanded(
@@ -907,8 +904,6 @@ class _MainShellState extends State<MainShell> {
           ],
         ),
         const SizedBox(height: 18),
-
-        // 5) 15 BİLSEM MACERASI
         const Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
