@@ -128,17 +128,18 @@ class QuestionEngine {
   static BilsemQuestion _buildPattern(int grade, int qId, int level, Random rng) {
     final shapes = List<ShapeType>.from(ShapeType.values)..shuffle(rng);
     final colors = List<Color>.from(_palette)..shuffle(rng);
-    final sPer = level <= 2 ? 2 : (level <= 4 ? 3 : 4);
-    final cPer = level == 1 ? 2 : (level <= 3 ? 3 : 4);
-    final rotStep = level == 1 ? 0 : (level == 2 ? 2 : (level == 3 ? 1 : 3));
-    final startRot = rng.nextInt(8);
+    final sPer = level <= 2 ? 2 : 3;
+    final cPer = level == 1 ? 2 : 3;
+    final rotStep = level == 1 ? 0 : 2;
+    final startRot = rng.nextInt(4) * 2;
+    final fixedFilled = level <= 2 ? true : (qId % 2 == 0);
 
     VisualItem itemAt(int i) => VisualItem(
           shape: shapes[i % sPer],
           color: colors[i % cPer],
           rotationSteps: (startRot + i * rotStep) % 8,
-          filled: level >= 3 ? (i % 2 == 0) : true,
-          count: level >= 4 ? ((i % 4) + 1) : 1,
+          filled: level >= 4 ? (i % 2 == 0) : fixedFilled,
+          count: 1,
         );
 
     final items = List.generate(5, itemAt)..add(const VisualItem(isMissing: true));
@@ -170,9 +171,9 @@ class QuestionEngine {
     final shapes = List<ShapeType>.from(ShapeType.values)..shuffle(rng);
     final colors = List<Color>.from(_palette)..shuffle(rng);
     final dim = level <= 2 ? 3 : (level <= 4 ? 4 : 5);
-    final startRot = rng.nextInt(8);
+    final startRot = rng.nextInt(4) * 2;
     final rotRow = level <= 2 ? 0 : 2;
-    final rotCol = level <= 2 ? 2 : 1;
+    final rotCol = 2;
 
     final grid = <VisualItem>[];
     late VisualItem answer;
@@ -184,7 +185,7 @@ class QuestionEngine {
           color: colors[(r * 2 + c) % dim],
           rotationSteps: (startRot + r * rotRow + c * rotCol) % 8,
           filled: level <= 2 ? true : ((r + c) % 2 == 0),
-          count: level >= 4 ? ((c % 4) + 1) : 1,
+          count: 1,
         );
         if (r == dim - 1 && c == dim - 1) {
           answer = cell;
@@ -223,7 +224,6 @@ class QuestionEngine {
     final shape = dirs[qId % dirs.length];
     final color = _palette[qId % _palette.length];
     final baseFilled = qId.isEven;
-    final baseCount = (qId % 3) + 2;
     final rots = [0, 2, 4, 6]..shuffle(rng);
     final correctIdx = rng.nextInt(4);
 
@@ -234,7 +234,7 @@ class QuestionEngine {
           color: color,
           rotationSteps: level == 1 ? rots[0] : rots[i],
           filled: baseFilled,
-          count: level <= 2 ? 1 : baseCount,
+          count: 1,
         );
       }
       if (level == 1) {
@@ -251,21 +251,12 @@ class QuestionEngine {
           rotationSteps: rots[i],
           filled: !baseFilled,
         );
-      } else if (level == 3) {
-        return VisualItem(
-          shape: shape,
-          color: color,
-          rotationSteps: (rots[i] + 1) % 8,
-          filled: baseFilled,
-          count: baseCount,
-        );
       } else {
         return VisualItem(
           shape: shape,
-          color: color,
-          rotationSteps: level == 5 ? (rots[i] + 1) % 8 : rots[i],
-          filled: baseFilled,
-          count: (baseCount % 4) + 1,
+          color: _palette[(qId + 1) % _palette.length],
+          rotationSteps: (rots[i] + 2) % 8,
+          filled: !baseFilled,
         );
       }
     });
@@ -280,7 +271,7 @@ class QuestionEngine {
       gridColumns: 2,
       options: options,
       correctIndex: correctIdx,
-      hint: 'Şekiller 90° döndürülmüş olabilir; iç doluluk, açı ve nokta sayısına bak.',
+      hint: 'Şekiller 90° döndürülmüş olabilir; iç doluluk, renk ve türe bak.',
       explanation: 'Üç şekil aynı özelliklere sahipken seçilen şekil kuralı bozuyor.',
       solutionSteps: [
         '1. Adım: Dört şıkkın şekil, renk ve iç doluluğunu karşılaştır.',
@@ -330,7 +321,9 @@ class QuestionEngine {
         seq.add(v);
         v = v * 2 + (qId.isEven ? k : -k);
       }
-      rule = qId.isEven ? 'Her sayı 2 ile çarpılıp +$k ekleniyor.' : 'Her sayı 2 ile çarpılıp -$k çıkarılıyor.';
+      rule = qId.isEven
+          ? 'Her sayı 2 ile çarpılıp +$k ekleniyor.'
+          : 'Her sayı 2 ile çarpılıp -$k çıkarılıyor.';
     }
 
     final ans = seq.last;
@@ -364,27 +357,36 @@ class QuestionEngine {
     );
   }
 
-  // 5) 3D KÜP SAYMA
+  // 5) 3D KÜP SAYMA (Görünürlük garantili)
   static BilsemQuestion _buildCubeCounting(int grade, int qId, int level, Random rng) {
-    final dim = level <= 2 ? 2 : (level <= 4 ? 3 : 4);
-    final maxH = (level + 1).clamp(2, 5);
+    final dim = level <= 2 ? 2 : 3;
     final grid = List.generate(dim, (_) => List.filled(dim, 0));
     int total = 0;
+
     for (int r = 0; r < dim; r++) {
       for (int c = 0; c < dim; c++) {
-        final h = (r == 0 && c == 0) ? (rng.nextInt(maxH - 1) + 2) : rng.nextInt(maxH + 1);
+        final isFrontEdge = (r == dim - 1 || c == dim - 1);
+        final maxAllowed = isFrontEdge ? 2 : (level >= 3 ? 2 : 2);
+        final h = (r == 0 && c == 0)
+            ? (rng.nextInt(2) + 2)
+            : (rng.nextDouble() < 0.72 ? rng.nextInt(maxAllowed) + 1 : 0);
         grid[r][c] = h;
         total += h;
       }
     }
+    if (total == 0) {
+      grid[0][0] = 2;
+      total = 2;
+    }
 
     final color = _palette[qId % _palette.length];
     final wrong = <int>{total};
-    for (final d in ([-2, -1, 1, 2]..shuffle(rng))) {
+    for (final d in ([-2, -1, 1, 2, 3]..shuffle(rng))) {
       if (wrong.length == 4) break;
-      if (total + d > 1) wrong.add(total + d);
+      if (total + d >= 1) wrong.add(total + d);
     }
     final optVals = wrong.toList()..shuffle(rng);
+    final rowsSummary = List.generate(dim, (r) => 'S${r + 1}: ${grid[r].join("+")}').join(' | ');
 
     return BilsemQuestion(
       id: qId,
@@ -396,17 +398,17 @@ class QuestionEngine {
       gridColumns: 1,
       options: optVals.map((v) => VisualItem(text: '$v', color: color)).toList(),
       correctIndex: optVals.indexOf(total),
-      hint: 'Yüksek kulelerin altında gizlenen destek küplerini unutma!',
-      explanation: 'Tüm sütunların yükseklikleri toplandığında $total küp çıkar.',
+      hint: 'Her sütundaki küp tabana kadar iner; ön sıralar arkadakileri tamamen kapatmaz.',
+      explanation: 'Sütun yükseklikleri toplamı $total küptür ($rowsSummary).',
       solutionSteps: [
-        '1. Adım: Yapıyı sütun sütun say.',
-        '2. Adım: Alttaki görünmeyen destek küplerini de ekle.',
+        '1. Adım: Yapıyı satır satır incele: $rowsSummary.',
+        '2. Adım: Havada duran küp olmadığı için alttaki destekler de dahildir.',
         '3. Adım: Toplam $total küp vardır.',
       ],
     );
   }
 
-  // 6) ÜSTTEN BAKIŞ (KUŞBAKIŞI)
+  // 6) ÜSTTEN BAKIŞ (En az 2 hücre farkı olan çeldiriciler)
   static BilsemQuestion _buildTopView(int grade, int qId, int level, Random rng) {
     final dim = level <= 2 ? 2 : 3;
     final grid = List.generate(dim, (_) => List.filled(dim, 0));
@@ -414,34 +416,48 @@ class QuestionEngine {
 
     for (int r = 0; r < dim; r++) {
       for (int c = 0; c < dim; c++) {
-        if (rng.nextDouble() < 0.58) {
-          grid[r][c] = rng.nextInt(3) + 1;
+        if (rng.nextDouble() < 0.6) {
+          grid[r][c] = rng.nextInt(2) + 1;
           filledCells++;
         }
       }
     }
-    if (filledCells == 0) grid[0][0] = 2;
-    if (filledCells == dim * dim) grid[dim - 1][dim - 1] = 0;
+    if (filledCells < 2) {
+      grid[0][0] = 2;
+      grid[dim - 1][0] = 1;
+      filledCells = 2;
+    }
 
     final color = _palette[qId % _palette.length];
     final ansGrid = List.generate(dim, (r) => List.generate(dim, (c) => grid[r][c] > 0));
     final ansItem = VisualItem(topViewGrid: ansGrid, color: color);
 
+    int diffCount(List<List<bool>> a, List<List<bool>> b) {
+      int d = 0;
+      for (int r = 0; r < dim; r++) {
+        for (int c = 0; c < dim; c++) {
+          if (a[r][c] != b[r][c]) d++;
+        }
+      }
+      return d;
+    }
+
     final optMap = <String, VisualItem>{ansItem.signature: ansItem};
     int tries = 0;
-    while (optMap.length < 4 && tries < 40) {
+    while (optMap.length < 4 && tries < 120) {
       tries++;
       final copy = List.generate(dim, (r) => List<bool>.from(ansGrid[r]));
-      final rr = rng.nextInt(dim);
-      final cc = rng.nextInt(dim);
-      copy[rr][cc] = !copy[rr][cc];
-      if (tries > 15) {
-        final rr2 = rng.nextInt(dim);
-        final cc2 = rng.nextInt(dim);
-        copy[rr2][cc2] = !copy[rr2][cc2];
+      final flips = tries < 80 ? 2 : 1;
+      for (int f = 0; f < flips; f++) {
+        final rr = rng.nextInt(dim);
+        final cc = rng.nextInt(dim);
+        copy[rr][cc] = !copy[rr][cc];
       }
-      final cand = VisualItem(topViewGrid: copy, color: color);
-      optMap[cand.signature] = cand;
+      final minDiff = tries < 80 ? 2 : 1;
+      if (diffCount(copy, ansGrid) >= minDiff) {
+        final cand = VisualItem(topViewGrid: copy, color: color);
+        optMap[cand.signature] = cand;
+      }
     }
 
     final list = optMap.values.toList()..shuffle(rng);
@@ -451,17 +467,17 @@ class QuestionEngine {
       grade: grade,
       category: QuestionCategory.topView,
       level: level,
-      prompt: 'Bu 3D küp yapısına TAM ÜSTTEN (kuşbakışı) bakınca hangisi görünür?',
+      prompt: '3D yapıya üstten bakınca hangi karelerde küp vardır? (ÜST kenar yukarıda)',
       gridItems: [VisualItem(cubeGrid: grid, color: color)],
       gridColumns: 1,
       options: list,
       correctIndex: list.indexWhere((e) => e.signature == ansItem.signature),
-      hint: 'Küplerin yüksekliği değil, hangi karelerde küp olduğu önemlidir!',
-      explanation: 'Üstten bakıldığında küp bulunan her sütun dolu kare, boş yerler beyaz görünür.',
+      hint: 'Yüksekliğe değil, sadece küp bulunan karelerin konumuna odaklan.',
+      explanation: 'Dolu kareler küp bulunan sütunları, boş kareler boşlukları gösterir.',
       solutionSteps: [
-        '1. Adım: Kulelerin yüksekliğini göz ardı et, sadece tabanda küp olan yerlere odaklan.',
-        '2. Adım: Hangi köşe ve kenarların boş kaldığını tespit et.',
-        '3. Adım: Boş ve dolu karelerin yerleşimine uyan tek kuşbakışı planı seç.',
+        '1. Adım: Kulelerin yüksekliğini yok sayıp taban yerleşimini çıkar.',
+        '2. Adım: Dolu kare sayısı $filledCells adettir.',
+        '3. Adım: ÜST referansına göre konumları birebir eşleşen şıkkı seç.',
       ],
     );
   }
@@ -470,12 +486,12 @@ class QuestionEngine {
   static BilsemQuestion _buildBalanceScale(int grade, int qId, int level, Random rng) {
     const syms = ['🍎', '⭐', '🔷', '🍋', '🍒', '💎'];
     final picked = List<String>.from(syms)..shuffle(rng);
-    final a = picked[0]; // birim = 1
-    final b = picked[1]; // birim = wB
-    final c = picked[2]; // birim = wC
+    final a = picked[0];
+    final b = picked[1];
+    final c = picked[2];
 
-    final wB = level <= 2 ? 2 : (rng.nextInt(2) + 2); // 2 veya 3
-    final wC = wB + (level <= 2 ? 1 : 2); // 3, 4 veya 5
+    final wB = level <= 2 ? 2 : (rng.nextInt(2) + 2);
+    final wC = wB + (level <= 2 ? 1 : 2);
 
     String rep(String s, int n) => List.filled(n, s).join('');
     final scale1 = VisualItem(scaleSides: [b, rep(a, wB)]);
@@ -511,7 +527,7 @@ class QuestionEngine {
     );
   }
 
-  // 8) ANALOJİ (ŞEKİL BENZETME)
+  // 8) ANALOJİ
   static BilsemQuestion _buildAnalogy(int grade, int qId, int level, Random rng) {
     final shapes = List<ShapeType>.from(ShapeType.values)..shuffle(rng);
     final colors = List<Color>.from(_palette)..shuffle(rng);
@@ -519,7 +535,7 @@ class QuestionEngine {
     final s1 = shapes[0], s2 = shapes[1];
     final c1 = colors[0], c2 = colors[1];
     final rot1 = rng.nextInt(4) * 2;
-    final rotDelta = level <= 2 ? 2 : 4;
+    final rotDelta = 2;
     final toggleFill = level >= 2;
 
     final itemA = VisualItem(shape: s1, color: c1, rotationSteps: rot1, filled: true);
@@ -558,20 +574,19 @@ class QuestionEngine {
       options: opts.$1,
       correctIndex: opts.$2,
       hint: 'Üstteki şeklin rengi, içi ve yönü nasıl değiştiyse alttakine de aynısını yap!',
-      explanation: 'Aynı dönüşüm kuralı (renk, dönme ve doluluk) ikinci şekle uygulanır.',
+      explanation: 'Aynı dönüşüm kuralı ikinci şekle uygulanır.',
       solutionSteps: [
-        '1. Adım: Üst satırda şekil aynı kalıyor, rengi değişiyor ve ${rotDelta * 45}° dönüyor.',
+        '1. Adım: Üst satırda şekil aynı kalıyor, rengi değişiyor ve 90° dönüyor.',
         if (toggleFill) '2. Adım: Şeklin içi dolu iken boş hale geliyor.',
         '3. Adım: Aynı kuralları alt satırdaki şekle uyguladığımızda doğru şık bulunur.',
       ],
     );
   }
 
-  // 9) DÖNDÜRME (ZİHİNSEL ÇEVİRME)
+  // 9) DÖNDÜRME
   static BilsemQuestion _buildRotation(int grade, int qId, int level, Random rng) {
     final cols = List<Color>.from(_palette)..shuffle(rng);
     final c0 = cols[0], c1 = cols[1], c2 = cols[2], c3 = cols[3];
-    // [TL, TR, BL, BR]
     final orig = [c0, c1, c2, c3];
     final cw90 = [c2, c0, c3, c1];
     final rot180 = [c3, c2, c1, c0];
@@ -602,10 +617,10 @@ class QuestionEngine {
       gridColumns: 1,
       options: list,
       correctIndex: list.indexWhere((e) => e.signature == answer.signature),
-      hint: 'Tek bir köşedeki rengi gözünle takip et; nereye gittiğini hemen bulursun!',
+      hint: 'Tek bir köşedeki rengi gözünle takip et!',
       explanation: 'Blok $dirText döndürüldüğünde her köşe yeni konumuna geçer.',
       solutionSteps: [
-        '1. Adım: Sadece sol üst köşedeki rengi takip et.',
+        '1. Adım: Sol üst köşedeki rengi takip et.',
         '2. Adım: $dirText döndüğünde bu rengin geldiği köşeyi bul.',
         '3. Adım: Diğer köşeleri kontrol ederek doğru şıkkı kesinleştir.',
       ],
@@ -617,7 +632,7 @@ class QuestionEngine {
     final asym = [ShapeType.arrow, ShapeType.triangle, ShapeType.star, ShapeType.diamond];
     final shape = asym[qId % asym.length];
     final color = _palette[qId % _palette.length];
-    final rot = rng.nextInt(8);
+    final rot = (rng.nextInt(4) * 2) % 8;
 
     final silhouette = VisualItem(
       shape: shape,
@@ -701,8 +716,8 @@ class QuestionEngine {
       hint: 'Üstteki noktaları kendi arasında, alttaki noktaları kendi arasında say!',
       explanation: 'Üst kısım +$stepTop, alt kısım ${stepBot > 0 ? "+$stepBot" : "$stepBot"} değişerek ilerler.',
       solutionSteps: [
-        '1. Adım: Sadece domino taşlarının üst yarısındaki noktaları takip et: sıradaki $ansTop.',
-        '2. Adım: Şimdi alt yarısındaki noktaları takip et: sıradaki $ansBot.',
+        '1. Adım: Üst yarıdaki sıradaki nokta sayısı $ansTop.',
+        '2. Adım: Alt yarıdaki sıradaki nokta sayısı $ansBot.',
         '3. Adım: Üstü $ansTop, altı $ansBot olan domino taşı doğru cevaptır.',
       ],
     );
@@ -721,7 +736,7 @@ class QuestionEngine {
         color: colors[i % colors.length],
         rotationSteps: level >= 3 ? (i * 2) % 8 : 0,
         filled: level >= 4 ? i.isEven : true,
-        count: level == 5 ? ((i % 3) + 1) : 1,
+        count: 1,
       ),
     );
 
@@ -802,19 +817,18 @@ class QuestionEngine {
 
   // 14) AYNA & SİMETRİ
   static BilsemQuestion _buildSymmetry(int grade, int qId, int level, Random rng) {
-    final dirs = [ShapeType.arrow, ShapeType.triangle, ShapeType.star];
+    final dirs = [ShapeType.arrow, ShapeType.triangle];
     final shape = dirs[qId % dirs.length];
     final color = _palette[qId % _palette.length];
     final startRot = [1, 2, 3, 5, 6, 7][qId % 6];
     final filled = level <= 2 ? true : qId.isEven;
-    final count = level >= 4 ? ((qId % 3) + 2) : 1;
 
     final leftItem = VisualItem(
       shape: shape,
       color: color,
       rotationSteps: startRot,
       filled: filled,
-      count: count,
+      count: 1,
     );
 
     final answer = VisualItem(
@@ -822,7 +836,7 @@ class QuestionEngine {
       color: color,
       rotationSteps: startRot,
       filled: filled,
-      count: count,
+      count: 1,
       flipX: true,
     );
 
@@ -900,15 +914,15 @@ class QuestionEngine {
           color: answer.color,
           rotationSteps: answer.rotationSteps,
           filled: answer.filled,
-          count: answer.count,
+          count: 1,
           flipX: !answer.flipX,
         ),
       VisualItem(
         shape: answer.shape,
         color: answer.color,
-        rotationSteps: (answer.rotationSteps + (level >= 4 ? 1 : 2)) % 8,
+        rotationSteps: (answer.rotationSteps + 2) % 8,
         filled: answer.filled,
-        count: answer.count,
+        count: 1,
         flipX: answer.flipX,
       ),
       VisualItem(
@@ -916,7 +930,7 @@ class QuestionEngine {
         color: answer.color,
         rotationSteps: (answer.rotationSteps + 4) % 8,
         filled: answer.filled,
-        count: answer.count,
+        count: 1,
         flipX: answer.flipX,
       ),
       VisualItem(
@@ -924,15 +938,7 @@ class QuestionEngine {
         color: answer.color,
         rotationSteps: answer.rotationSteps,
         filled: !answer.filled,
-        count: answer.count,
-        flipX: answer.flipX,
-      ),
-      VisualItem(
-        shape: answer.shape,
-        color: answer.color,
-        rotationSteps: answer.rotationSteps,
-        filled: answer.filled,
-        count: (answer.count % 4) + 1,
+        count: 1,
         flipX: answer.flipX,
       ),
       VisualItem(
@@ -940,7 +946,7 @@ class QuestionEngine {
         color: colors.firstWhere((c) => c != answer.color, orElse: () => _palette[0]),
         rotationSteps: answer.rotationSteps,
         filled: answer.filled,
-        count: answer.count,
+        count: 1,
         flipX: answer.flipX,
       ),
       VisualItem(
@@ -948,16 +954,33 @@ class QuestionEngine {
         color: answer.color,
         rotationSteps: answer.rotationSteps,
         filled: answer.filled,
-        count: answer.count,
+        count: 1,
         flipX: answer.flipX,
       ),
     ];
 
-    if (level <= 2) misses.shuffle(rng);
+    misses.shuffle(rng);
     for (final m in misses) {
       if (map.length == 4) break;
-      map[m.signature] = m;
+      if (m.signature != answer.signature) {
+        map[m.signature] = m;
+      }
     }
+
+    int fallbackIdx = 0;
+    while (map.length < 4 && fallbackIdx < 16) {
+      fallbackIdx++;
+      final extra = VisualItem(
+        shape: shapes[fallbackIdx % shapes.length],
+        color: colors[fallbackIdx % colors.length],
+        rotationSteps: (answer.rotationSteps + fallbackIdx * 2) % 8,
+        filled: fallbackIdx.isEven ? answer.filled : !answer.filled,
+        count: 1,
+        flipX: answer.flipX,
+      );
+      map[extra.signature] = extra;
+    }
+
     final list = map.values.toList()..shuffle(rng);
     return (list, list.indexWhere((e) => e.signature == answer.signature));
   }
