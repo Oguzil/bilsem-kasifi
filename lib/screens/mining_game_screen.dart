@@ -2,19 +2,11 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 import '../engine/question_engine.dart';
 import '../models/bilsem_models.dart';
 import 'quiz_screen.dart';
-
-enum _BType { air, grass, dirt, stone, wood, leaves, gold, diamond, bedrock }
-
-class _Cell {
-  _BType type;
-  int hp;
-  int maxHp;
-
-  _Cell(this.type, this.hp) : maxHp = hp;
-}
 
 class MiningGameScreen extends StatefulWidget {
   final int grade;
@@ -40,302 +32,163 @@ class MiningGameScreen extends StatefulWidget {
 }
 
 class _MiningGameScreenState extends State<MiningGameScreen> {
-  static const int _w = 30;
-  static const int _h = 22;
-  static const double _tile = 44.0;
+  static const int _maxPlaySec = 10 * 60; // 10 dakika
+  static const int _cooldownMs = 3 * 60 * 60 * 1000; // 3 saat
+  static const String _kRemSec = 'mine3d_remaining_sec';
+  static const String _kWinStart = 'mine3d_window_start_ms';
 
   final Random _rng = Random();
-  late List<List<_Cell>> _grid;
+  late final WebViewController _webController;
 
-  // Oyuncu fiziği (blok koordinatlarında)
-  double _px = 14.0;
-  double _py = 3.0;
-  double _vx = 0.0;
-  double _vy = 0.0;
-  bool _onGround = false;
-  bool _facingRight = true;
-  double _walkAnim = 0.0;
-
-  // Kontroller
-  bool _leftHeld = false;
-  bool _rightHeld = false;
-  bool _paused = false;
-
-  // Oyun durumu
-  int _worldLevel = 1;
+  bool _loading = true;
+  bool _locked = false;
+  bool _pausedForQuiz = false;
+  int _remainingSec = _maxPlaySec;
+  int _windowStartMs = 0;
   int _sessionStars = 0;
   int _diamondsFound = 0;
-  final int _totalDiamonds = 5;
 
-  // Envanter (0: Kazma, 1: Toprak, 2: Taş, 3: Odun)
-  int _selectedSlot = 0;
-  int _invDirt = 0;
-  int _invStone = 0;
-  int _invWood = 0;
-
-  // Kamera
-  double _camX = 0;
-  double _camY = 0;
-  Size _viewSize = const Size(400, 500);
-
-  Timer? _loop;
+  Timer? _timer;
+  int _saveCounter = 0;
 
   @override
   void initState() {
     super.initState();
-    _generateWorld();
-    _loop = Timer.periodic(const Duration(milliseconds: 16), (_) => _tick());
+    _webController = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setBackgroundColor(const Color(0xFF7DD3FC))
+      ..addJavaScriptChannel(
+        'BilsemBridge',
+        onMessageReceived: (msg) => _handleJsMessage(msg.message),
+      );
+    _initSession();
   }
 
   @override
   void dispose() {
-    _loop?.cancel();
+    _timer?.cancel();
+    _persistTimer();
     super.dispose();
   }
 
-  void _generateWorld() {
-    _diamondsFound = 0;
-    _grid = List.generate(_h, (_) => List.generate(_w, (_) => _Cell(_BType.air, 0)));
+  Future<void> _initSession() async {
+    final p = await SharedPreferences.getInstance();
+    final now = DateTime.now().millisecondsSinceEpoch;
+    int start = p.getInt(_kWinStart) ?? 0;
+    int rem = p.getInt(_kRemSec) ?? _maxPlaySec;
 
-    final surface = List<int>.filled(_w, 6);
-    int cur = 6;
-    for (int x = 0; x < _w; x++) {
-      if (x > 2 && x < _w - 2 && _rng.nextDouble() < 0.35) {
-        cur = (cur + (_rng.nextBool() ? 1 : -1)).clamp(5, 8);
-      }
-      surface[x] = cur;
+    if (start == 0 || (now - start) >= _cooldownMs) {
+      start = now;
+      rem = _maxPlaySec;
+      await p.setInt(_kWinStart, start);
+      await p.setInt(_kRemSec, rem);
     }
 
-    for (int x = 0; x < _w; x++) {
-      final sy = surface[x];
-      for (int y = sy; y < _h; y++) {
-        if (y == _h - 1) {
-          _grid[y][x] = _Cell(_BType.bedrock, 999);
-        } else if (y == sy) {
-          _grid[y][x] = _Cell(_BType.grass, 1);
-        } else if (y <= sy + 2) {
-          _grid[y][x] = _Cell(_BType.dirt, 1);
-        } else {
-          final isGold = _rng.nextDouble() < 0.08;
-          _grid[y][x] = isGold ? _Cell(_BType.gold, 2) : _Cell(_BType.stone, 2);
-        }
-      }
-    }
+    if (!mounted) return;
+    setState(() {
+      _windowStartMs = start;
+      _remainingSec = rem.clamp(0, _maxPlaySec);
+      _locked = _remainingSec <= 0;
+      _loading = false;
+    });
 
-    // Ağaçlar
-    for (int x = 3; x < _w - 3; x += 6) {
-      final sy = surface[x];
-      if (sy >= 5) {
-        _grid[sy - 1][x] = _Cell(_BType.wood, 1);
-        _grid[sy - 2][x] = _Cell(_BType.wood, 1);
-        _grid[sy - 3][x] = _Cell(_BType.wood, 1);
-        for (int lx = x - 1; lx <= x + 1; lx++) {
-          _grid[sy - 3][lx] = _Cell(_BType.leaves, 1);
-          _grid[sy - 4][lx] = _Cell(_BType.leaves, 1);
-        }
-      }
-    }
-
-    // 5 adet gizli Elmas Soru Bloğu yerleştir
-    int placed = 0;
-    while (placed < _totalDiamonds) {
-      final rx = 2 + _rng.nextInt(_w - 4);
-      final ry = surface[rx] + 3 + _rng.nextInt(_h - surface[rx] - 5);
-      if (_grid[ry][rx].type == _BType.stone || _grid[ry][rx].type == _BType.gold) {
-        _grid[ry][rx] = _Cell(_BType.diamond, 2);
-        placed++;
-      }
-    }
-
-    _px = (_w / 2).floorToDouble();
-    _py = (surface[_px.toInt()] - 2).toDouble();
-    _vx = 0;
-    _vy = 0;
-  }
-
-  bool _isSolid(int x, int y) {
-    if (x < 0 || x >= _w || y < 0 || y >= _h) return true;
-    final t = _grid[y][x].type;
-    return t != _BType.air && t != _BType.wood && t != _BType.leaves;
-  }
-
-  void _tick() {
-    if (_paused || !mounted) return;
-
-    const pw = 0.62;
-    const ph = 1.65;
-
-    if (_leftHeld && !_rightHeld) {
-      _vx = -0.13;
-      _facingRight = false;
-      _walkAnim += 0.25;
-    } else if (_rightHeld && !_leftHeld) {
-      _vx = 0.13;
-      _facingRight = true;
-      _walkAnim += 0.25;
-    } else {
-      _vx = 0;
-    }
-
-    // Yatay hareket + çarpışma
-    double nx = _px + _vx;
-    if (_vx > 0) {
-      final rightCol = (nx + pw).floor();
-      if (_isSolid(rightCol, _py.floor()) ||
-          _isSolid(rightCol, (_py + ph * 0.5).floor()) ||
-          _isSolid(rightCol, (_py + ph - 0.05).floor())) {
-        nx = rightCol - pw - 0.001;
-      }
-    } else if (_vx < 0) {
-      final leftCol = nx.floor();
-      if (_isSolid(leftCol, _py.floor()) ||
-          _isSolid(leftCol, (_py + ph * 0.5).floor()) ||
-          _isSolid(leftCol, (_py + ph - 0.05).floor())) {
-        nx = leftCol + 1.001;
-      }
-    }
-    _px = nx.clamp(0.1, _w - pw - 0.1);
-
-    // Dikey hareket + yerçekimi
-    _vy = (_vy + 0.022).clamp(-0.45, 0.45);
-    double ny = _py + _vy;
-    _onGround = false;
-
-    if (_vy > 0) {
-      final botRow = (ny + ph).floor();
-      if (_isSolid(_px.floor(), botRow) || _isSolid((_px + pw).floor(), botRow)) {
-        ny = botRow - ph - 0.001;
-        _vy = 0;
-        _onGround = true;
-      }
-    } else if (_vy < 0) {
-      final topRow = ny.floor();
-      if (_isSolid(_px.floor(), topRow) || _isSolid((_px + pw).floor(), topRow)) {
-        ny = topRow + 1.001;
-        _vy = 0;
-      }
-    }
-    _py = ny.clamp(0.0, _h - ph - 0.1);
-
-    // Kamera takibi
-    final targetCamX = (_px + pw / 2) * _tile - _viewSize.width / 2;
-    final targetCamY = (_py + ph / 2) * _tile - _viewSize.height / 2;
-    final maxCamX = max(0.0, _w * _tile - _viewSize.width);
-    final maxCamY = max(0.0, _h * _tile - _viewSize.height);
-    _camX = targetCamX.clamp(0.0, maxCamX);
-    _camY = targetCamY.clamp(0.0, maxCamY);
-
-    setState(() {});
-  }
-
-  void _jump() {
-    if (_onGround) {
-      _vy = -0.35;
-      _onGround = false;
-      HapticFeedback.lightImpact();
-    }
-  }
-
-  Future<void> _handleTap(Offset localPos) async {
-    final tx = ((localPos.dx + _camX) / _tile).floor();
-    final ty = ((localPos.dy + _camY) / _tile).floor();
-    if (tx < 0 || tx >= _w || ty < 0 || ty >= _h) return;
-
-    // Ulaşma mesafesi (Minecraft gibi karakterin etrafı)
-    final dist = sqrt(pow((tx + 0.5) - (_px + 0.31), 2) + pow((ty + 0.5) - (_py + 0.8), 2));
-    if (dist > 3.8) {
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          duration: Duration(milliseconds: 700),
-          content: Text('⛏️ O blok çok uzakta, biraz daha yaklaş!'),
-        ),
+    if (!_locked) {
+      await _webController.loadHtmlString(
+        _threeJsWorldHtml,
+        baseUrl: 'https://localhost',
       );
+    }
+
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _onTick());
+  }
+
+  Future<void> _persistTimer() async {
+    final p = await SharedPreferences.getInstance();
+    await p.setInt(_kRemSec, _remainingSec);
+    if (_windowStartMs > 0) {
+      await p.setInt(_kWinStart, _windowStartMs);
+    }
+  }
+
+  void _onTick() {
+    if (!mounted) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+
+    if (_windowStartMs > 0 && (now - _windowStartMs) >= _cooldownMs) {
+      setState(() {
+        _windowStartMs = now;
+        _remainingSec = _maxPlaySec;
+        if (_locked) {
+          _locked = false;
+          _webController.loadHtmlString(
+            _threeJsWorldHtml,
+            baseUrl: 'https://localhost',
+          );
+        }
+      });
+      _persistTimer();
       return;
     }
 
-    final cell = _grid[ty][tx];
-
-    // Blok koyma modu
-    if (_selectedSlot > 0) {
-      if (cell.type != _BType.air) return;
-      // Oyuncunun üstüne blok koyma
-      final overlapsPlayer =
-          tx + 1 > _px && tx < _px + 0.62 && ty + 1 > _py && ty < _py + 1.65;
-      if (overlapsPlayer) return;
-
-      if (_selectedSlot == 1 && _invDirt > 0) {
-        setState(() {
-          _grid[ty][tx] = _Cell(_BType.dirt, 1);
-          _invDirt--;
-        });
-        HapticFeedback.lightImpact();
-      } else if (_selectedSlot == 2 && _invStone > 0) {
-        setState(() {
-          _grid[ty][tx] = _Cell(_BType.stone, 2);
-          _invStone--;
-        });
-        HapticFeedback.lightImpact();
-      } else if (_selectedSlot == 3 && _invWood > 0) {
-        setState(() {
-          _grid[ty][tx] = _Cell(_BType.wood, 1);
-          _invWood--;
-        });
-        HapticFeedback.lightImpact();
-      }
+    if (_locked) {
+      setState(() {});
       return;
     }
 
-    // Kazma modu
-    if (cell.type == _BType.air || cell.type == _BType.bedrock) return;
-    HapticFeedback.mediumImpact();
-
-    if (cell.hp > 1) {
-      setState(() => cell.hp--);
-      return;
-    }
-
-    if (cell.type == _BType.diamond) {
-      await _openDiamondQuiz(tx, ty);
-      return;
-    }
+    if (_pausedForQuiz) return;
 
     setState(() {
-      if (cell.type == _BType.grass || cell.type == _BType.dirt) _invDirt++;
-      if (cell.type == _BType.stone) _invStone++;
-      if (cell.type == _BType.wood) _invWood++;
-      if (cell.type == _BType.gold) {
-        _sessionStars += 5;
-        widget.onEarnStars(5);
-        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            duration: Duration(milliseconds: 900),
-            content: Text('🪙 Altın Cevheri! +5 ⭐ kazandın!'),
-          ),
-        );
+      _remainingSec = max(0, _remainingSec - 1);
+      if (_remainingSec == 0) {
+        _locked = true;
+        _persistTimer();
       }
-      _grid[ty][tx] = _Cell(_BType.air, 0);
     });
+
+    _saveCounter++;
+    if (_saveCounter >= 5) {
+      _saveCounter = 0;
+      _persistTimer();
+    }
   }
 
-  Future<void> _openDiamondQuiz(int tx, int ty) async {
-    _paused = true;
-    _leftHeld = false;
-    _rightHeld = false;
+  Future<void> _handleJsMessage(String message) async {
+    if (_locked) return;
+
+    if (message == 'gold') {
+      HapticFeedback.mediumImpact();
+      setState(() => _sessionStars += 5);
+      widget.onEarnStars(5);
+      _showToast('🪙 Altın Cevheri! +5 ⭐ kazandın!');
+      return;
+    }
+
+    if (message.startsWith('diamond:')) {
+      final key = message.substring(8);
+      await _openDiamondQuiz(key);
+    }
+  }
+
+  Future<void> _openDiamondQuiz(String blockKey) async {
+    HapticFeedback.heavyImpact();
+    _pausedForQuiz = true;
+    await _persistTimer();
 
     final cat = QuestionCategory.values[_rng.nextInt(QuestionCategory.values.length)];
     final qId = _rng.nextInt(QuestionEngine.poolSizePerGroup);
     final q = QuestionEngine.generate(grade: widget.grade, category: cat, questionId: qId);
 
     bool okAns = false;
+    bool timedOut = false;
+
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => QuizScreen(
-          title: '💎 Elmas Blok Sorusu',
-          questions: [q],
+        builder: (_) => _TimedDiamondQuizScreen(
+          question: q,
           soundEnabled: widget.soundEnabled,
+          limitSeconds: 30,
+          onTimeout: () => timedOut = true,
           onAnswered: (qq, ok, chosen, sec) {
             okAns = ok;
             widget.onAnswered(qq, ok, chosen, sec);
@@ -345,81 +198,136 @@ class _MiningGameScreenState extends State<MiningGameScreen> {
     );
 
     if (!mounted) return;
-    _paused = false;
+    _pausedForQuiz = false;
+
+    await _webController.runJavaScript("window.confirmRemoveBlock('$blockKey');");
 
     setState(() {
-      _grid[ty][tx] = _Cell(_BType.air, 0);
       _diamondsFound++;
       if (okAns) {
         _sessionStars += 25;
         widget.onEarnStars(25);
+      } else {
+        _remainingSec = max(0, _remainingSec - 30);
+        if (_remainingSec == 0) {
+          _locked = true;
+        }
       }
     });
 
-    if (okAns) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('💎 Elmas Bloğu Kırıldı! +25 ⭐ Bonus!')),
-      );
-    }
+    await _persistTimer();
 
-    if (_diamondsFound >= _totalDiamonds) {
-      _paused = true;
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          title: Text('🏆 Dünya $_worldLevel Tamamlandı!'),
-          content: const Text('Tüm Elmas Soru Bloklarını buldun! Yeni bir dünyaya geçmeye hazır mısın?'),
-          actions: [
-            FilledButton(
-              onPressed: () {
-                Navigator.pop(context);
-                setState(() {
-                  _worldLevel++;
-                  _generateWorld();
-                  _paused = false;
-                });
-              },
-              child: Text('Dünya ${_worldLevel + 1}\'e Geç ⛏️'),
-            ),
-          ],
-        ),
-      );
+    if (okAns) {
+      _showToast('💎 Elmas Bloğu Kırıldı! +25 ⭐ Bonus!');
+    } else if (timedOut) {
+      _showToast('⏰ 30 saniye doldu! Oyun sürenden -30 sn ceza kesildi.');
+    } else {
+      _showToast('❌ Yanlış cevap! Oyun sürenden -30 sn ceza kesildi.');
     }
+  }
+
+  void _showToast(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        duration: const Duration(milliseconds: 1400),
+        content: Text(text, style: const TextStyle(fontWeight: FontWeight.w800)),
+      ),
+    );
+  }
+
+  String _formatMinSec(int sec) {
+    final m = (sec ~/ 60).toString().padLeft(2, '0');
+    final s = (sec % 60).toString().padLeft(2, '0');
+    return '$m:$s';
+  }
+
+  String _formatCooldownLeft() {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final leftMs = max(0, _cooldownMs - (now - _windowStartMs));
+    final totalMin = (leftMs / 60000).ceil();
+    final h = totalMin ~/ 60;
+    final m = totalMin % 60;
+    if (h > 0) return '$h saat $m dakika';
+    return '$m dakika';
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_loading) {
+      return const Scaffold(
+        backgroundColor: Color(0xFF0F172A),
+        body: Center(child: CircularProgressIndicator(color: Color(0xFF22D3EE))),
+      );
+    }
+
+    if (_locked) {
+      return Scaffold(
+        backgroundColor: const Color(0xFF0F172A),
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          foregroundColor: Colors.white,
+          title: const Text('⛏️ 3D Blok Dünyası', style: TextStyle(fontWeight: FontWeight.w900)),
+        ),
+        body: Center(
+          child: Container(
+            margin: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: const Color(0xFF1E293B),
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(color: Colors.white12, width: 2),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('⏰', style: TextStyle(fontSize: 64)),
+                const SizedBox(height: 12),
+                const Text(
+                  '10 Dakikalık Oyun Süren Doldu!',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'Yeni 10 dakikalık oyun hakkın\n${_formatCooldownLeft()} sonra açılacak.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Color(0xFF38BDF8), fontSize: 15, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 14),
+                const Text(
+                  'Bu arada BİLSEM testlerini çözüp ⭐ yıldız biriktirebilir, Avatar Pazarından yeni kostümler alabilirsin!',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white70, fontSize: 13),
+                ),
+                const SizedBox(height: 22),
+                SizedBox(
+                  width: double.infinity,
+                  height: 50,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF2EC4B6),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    ),
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.school_rounded),
+                    label: const Text('Test Çözmeye Dön', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: const Color(0xFF0F172A),
       body: SafeArea(
         child: Stack(
           children: [
-            // Oyun Dünyası
-            LayoutBuilder(
-              builder: (_, constraints) {
-                _viewSize = Size(constraints.maxWidth, constraints.maxHeight);
-                return GestureDetector(
-                  onTapUp: (d) => _handleTap(d.localPosition),
-                  child: CustomPaint(
-                    size: _viewSize,
-                    painter: _MinecraftPainter(
-                      grid: _grid,
-                      tile: _tile,
-                      camX: _camX,
-                      camY: _camY,
-                      px: _px,
-                      py: _py,
-                      facingRight: _facingRight,
-                      walkAnim: _walkAnim,
-                    ),
-                  ),
-                );
-              },
-            ),
-
-            // Üst Bilgi Barı
+            WebViewWidget(controller: _webController),
             Positioned(
               top: 10,
               left: 10,
@@ -436,10 +344,22 @@ class _MiningGameScreenState extends State<MiningGameScreen> {
                   const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: _remainingSec <= 60 ? const Color(0xFFEF4444) : Colors.black54,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Text(
+                      '⏱️ ${_formatMinSec(_remainingSec)}',
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(14)),
                     child: Text(
-                      '🌍 Dünya $_worldLevel  •  💎 $_diamondsFound/$_totalDiamonds',
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13),
+                      '💎 $_diamondsFound',
+                      style: const TextStyle(color: Color(0xFF22D3EE), fontWeight: FontWeight.w900, fontSize: 13),
                     ),
                   ),
                   const Spacer(),
@@ -454,120 +374,6 @@ class _MiningGameScreenState extends State<MiningGameScreen> {
                 ],
               ),
             ),
-
-            // Alt Envanter (Hotbar)
-            Positioned(
-              bottom: 14,
-              left: 0,
-              right: 0,
-              child: Center(
-                child: Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withAlpha(165),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Colors.white24, width: 2),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _hotbarSlot(0, '⛏️', null),
-                      _hotbarSlot(1, '🟫', _invDirt),
-                      _hotbarSlot(2, '🪨', _invStone),
-                      _hotbarSlot(3, '🪵', _invWood),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-
-            // Sol / Sağ Yürüme Tuşları
-            Positioned(
-              bottom: 84,
-              left: 16,
-              child: Row(
-                children: [
-                  _holdBtn(
-                    Icons.arrow_back_rounded,
-                    (down) => _leftHeld = down,
-                  ),
-                  const SizedBox(width: 12),
-                  _holdBtn(
-                    Icons.arrow_forward_rounded,
-                    (down) => _rightHeld = down,
-                  ),
-                ],
-              ),
-            ),
-
-            // Zıplama Tuşu
-            Positioned(
-              bottom: 84,
-              right: 16,
-              child: GestureDetector(
-                onTapDown: (_) => _jump(),
-                child: Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    color: Colors.black.withAlpha(135),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white54, width: 2.5),
-                  ),
-                  child: const Icon(Icons.arrow_upward_rounded, color: Colors.white, size: 34),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _holdBtn(IconData icon, void Function(bool down) onChange) {
-    return Listener(
-      onPointerDown: (_) => onChange(true),
-      onPointerUp: (_) => onChange(false),
-      onPointerCancel: (_) => onChange(false),
-      child: Container(
-        width: 60,
-        height: 60,
-        decoration: BoxDecoration(
-          color: Colors.black.withAlpha(135),
-          shape: BoxShape.circle,
-          border: Border.all(color: Colors.white54, width: 2.5),
-        ),
-        child: Icon(icon, color: Colors.white, size: 32),
-      ),
-    );
-  }
-
-  Widget _hotbarSlot(int idx, String icon, int? count) {
-    final sel = _selectedSlot == idx;
-    return GestureDetector(
-      onTap: () => setState(() => _selectedSlot = idx),
-      child: Container(
-        width: 48,
-        height: 48,
-        margin: const EdgeInsets.symmetric(horizontal: 3),
-        decoration: BoxDecoration(
-          color: sel ? Colors.white30 : Colors.white10,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: sel ? Colors.amber : Colors.white24, width: sel ? 3 : 1.5),
-        ),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Text(icon, style: const TextStyle(fontSize: 22)),
-            if (count != null)
-              Positioned(
-                right: 3,
-                bottom: 1,
-                child: Text(
-                  '$count',
-                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900),
-                ),
-              ),
           ],
         ),
       ),
@@ -575,149 +381,541 @@ class _MiningGameScreenState extends State<MiningGameScreen> {
   }
 }
 
-class _MinecraftPainter extends CustomPainter {
-  final List<List<_Cell>> grid;
-  final double tile, camX, camY, px, py, walkAnim;
-  final bool facingRight;
+class _TimedDiamondQuizScreen extends StatefulWidget {
+  final BilsemQuestion question;
+  final bool soundEnabled;
+  final int limitSeconds;
+  final VoidCallback onTimeout;
+  final void Function(
+    BilsemQuestion q,
+    bool isCorrect,
+    int chosenIndex,
+    int elapsedSeconds,
+  ) onAnswered;
 
-  _MinecraftPainter({
-    required this.grid,
-    required this.tile,
-    required this.camX,
-    required this.camY,
-    required this.px,
-    required this.py,
-    required this.facingRight,
-    required this.walkAnim,
+  const _TimedDiamondQuizScreen({
+    required this.question,
+    required this.soundEnabled,
+    required this.limitSeconds,
+    required this.onTimeout,
+    required this.onAnswered,
   });
 
   @override
-  void paint(Canvas canvas, Size size) {
-    // Gökyüzü
-    final skyPaint = Paint()
-      ..shader = const LinearGradient(
-        colors: [Color(0xFF38BDF8), Color(0xFFBAE6FD)],
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-      ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
-    canvas.drawRect(Rect.fromLTWH(0, 0, size.width, size.height), skyPaint);
+  State<_TimedDiamondQuizScreen> createState() => _TimedDiamondQuizScreenState();
+}
 
-    // Kare Güneş ve Bulutlar
-    canvas.drawRect(const Rect.fromLTWH(40, 60, 48, 48), Paint()..color = const Color(0xFFFDE047));
-    final cloudPaint = Paint()..color = Colors.white.withAlpha(210);
-    canvas.drawRect(Rect.fromLTWH(160 - (camX * 0.2) % 300, 75, 80, 24), cloudPaint);
-    canvas.drawRect(Rect.fromLTWH(340 - (camX * 0.15) % 400, 105, 95, 22), cloudPaint);
+class _TimedDiamondQuizScreenState extends State<_TimedDiamondQuizScreen> {
+  late int _left;
+  bool _answered = false;
+  Timer? _countdown;
 
-    final startCol = max(0, (camX / tile).floor());
-    final endCol = min(grid[0].length - 1, ((camX + size.width) / tile).ceil());
-    final startRow = max(0, (camY / tile).floor());
-    final endRow = min(grid.length - 1, ((camY + size.height) / tile).ceil());
-
-    final borderPaint = Paint()
-      ..color = Colors.black.withAlpha(35)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2;
-
-    for (int y = startRow; y <= endRow; y++) {
-      for (int x = startCol; x <= endCol; x++) {
-        final cell = grid[y][x];
-        if (cell.type == _BType.air) continue;
-
-        final r = Rect.fromLTWH(x * tile - camX, y * tile - camY, tile, tile);
-        _drawBlock(canvas, r, cell, borderPaint);
+  @override
+  void initState() {
+    super.initState();
+    _left = widget.limitSeconds;
+    _countdown = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted || _answered) return;
+      if (_left <= 1) {
+        _countdown?.cancel();
+        widget.onTimeout();
+        Navigator.of(context).pop();
+      } else {
+        setState(() => _left--);
       }
-    }
-
-    // Piksel Karakter (Steve / Kaşif)
-    _drawPlayer(canvas);
-  }
-
-  void _drawBlock(Canvas canvas, Rect r, _Cell cell, Paint border) {
-    switch (cell.type) {
-      case _BType.grass:
-        canvas.drawRect(r, Paint()..color = const Color(0xFF8B5A2B));
-        canvas.drawRect(Rect.fromLTWH(r.left, r.top, r.width, r.height * 0.32),
-            Paint()..color = const Color(0xFF22C55E));
-        break;
-      case _BType.dirt:
-        canvas.drawRect(r, Paint()..color = const Color(0xFF8B5A2B));
-        canvas.drawRect(Rect.fromLTWH(r.left + 8, r.top + 10, 6, 6), Paint()..color = const Color(0xFF6B4226));
-        canvas.drawRect(Rect.fromLTWH(r.left + 26, r.top + 24, 7, 7), Paint()..color = const Color(0xFF6B4226));
-        break;
-      case _BType.stone:
-        canvas.drawRect(r, Paint()..color = const Color(0xFF64748B));
-        canvas.drawRect(Rect.fromLTWH(r.left + 6, r.top + 8, 12, 6), Paint()..color = const Color(0xFF475569));
-        canvas.drawRect(Rect.fromLTWH(r.left + 22, r.top + 26, 12, 6), Paint()..color = const Color(0xFF94A3B8));
-        break;
-      case _BType.wood:
-        canvas.drawRect(r, Paint()..color = const Color(0xFF78350F));
-        canvas.drawRect(Rect.fromLTWH(r.left + 10, r.top, 6, r.height), Paint()..color = const Color(0xFF92400E));
-        break;
-      case _BType.leaves:
-        canvas.drawRect(r, Paint()..color = const Color(0xFF15803D));
-        canvas.drawRect(Rect.fromLTWH(r.left + 6, r.top + 6, 10, 10), Paint()..color = const Color(0xFF22C55E));
-        break;
-      case _BType.gold:
-        canvas.drawRect(r, Paint()..color = const Color(0xFF64748B));
-        final gp = Paint()..color = const Color(0xFFFACC15);
-        canvas.drawRect(Rect.fromLTWH(r.left + 8, r.top + 8, 9, 9), gp);
-        canvas.drawRect(Rect.fromLTWH(r.left + 24, r.top + 22, 10, 9), gp);
-        break;
-      case _BType.diamond:
-        canvas.drawRect(r, Paint()..color = const Color(0xFF475569));
-        final dp = Paint()..color = const Color(0xFF22D3EE);
-        canvas.drawRect(Rect.fromLTWH(r.left + 7, r.top + 9, 10, 10), dp);
-        canvas.drawRect(Rect.fromLTWH(r.left + 24, r.top + 12, 8, 8), dp);
-        canvas.drawRect(Rect.fromLTWH(r.left + 16, r.top + 26, 10, 9), dp);
-        break;
-      case _BType.bedrock:
-        canvas.drawRect(r, Paint()..color = const Color(0xFF1E293B));
-        canvas.drawRect(Rect.fromLTWH(r.left + 6, r.top + 6, 12, 12), Paint()..color = const Color(0xFF0F172A));
-        break;
-      case _BType.air:
-        break;
-    }
-
-    // Hasar çatlağı
-    if (cell.hp < cell.maxHp) {
-      final crack = Paint()
-        ..color = Colors.black87
-        ..strokeWidth = 2.2;
-      canvas.drawLine(r.topLeft + const Offset(8, 8), r.center, crack);
-      canvas.drawLine(r.center, r.bottomRight - const Offset(10, 6), crack);
-    }
-
-    canvas.drawRect(r, border);
-  }
-
-  void _drawPlayer(Canvas canvas) {
-    final sx = px * tile - camX;
-    final sy = py * tile - camY;
-    final pw = 0.62 * tile;
-    final ph = 1.65 * tile;
-    final swing = sin(walkAnim) * 4;
-
-    // Bacaklar
-    final legPaint = Paint()..color = const Color(0xFF1D4ED8);
-    canvas.drawRect(Rect.fromLTWH(sx + 3, sy + ph * 0.62 + swing, pw * 0.4, ph * 0.36), legPaint);
-    canvas.drawRect(Rect.fromLTWH(sx + pw * 0.52, sy + ph * 0.62 - swing, pw * 0.4, ph * 0.36), legPaint);
-
-    // Gövde (Turkuaz tişört)
-    canvas.drawRect(Rect.fromLTWH(sx + 2, sy + ph * 0.3, pw - 4, ph * 0.35),
-        Paint()..color = const Color(0xFF06B6D4));
-
-    // Kafa
-    final head = Rect.fromLTWH(sx, sy, pw, ph * 0.32);
-    canvas.drawRect(head, Paint()..color = const Color(0xFFFDBA74));
-    // Saç
-    canvas.drawRect(Rect.fromLTWH(head.left, head.top, head.width, head.height * 0.32),
-        Paint()..color = const Color(0xFF78350F));
-    // Göz
-    final eyeX = facingRight ? head.right - 8 : head.left + 4;
-    canvas.drawRect(Rect.fromLTWH(eyeX, head.top + head.height * 0.48, 4, 4),
-        Paint()..color = Colors.black);
+    });
   }
 
   @override
-  bool shouldRepaint(covariant _MinecraftPainter old) => true;
+  void dispose() {
+    _countdown?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        QuizScreen(
+          title: '💎 Elmas Blok Sorusu',
+          questions: [widget.question],
+          soundEnabled: widget.soundEnabled,
+          onAnswered: (q, ok, chosen, sec) {
+            _answered = true;
+            _countdown?.cancel();
+            widget.onAnswered(q, ok, chosen, sec);
+          },
+        ),
+        Positioned(
+          top: MediaQuery.of(context).padding.top + 10,
+          right: 12,
+          child: IgnorePointer(
+            child: Material(
+              color: Colors.transparent,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: _left <= 10 ? const Color(0xFFEF4444) : const Color(0xFF0F172A),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: Colors.white54, width: 1.5),
+                ),
+                child: Text(
+                  '⏳ $_left sn',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
+
+const String _threeJsWorldHtml = r'''
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #7dd3fc; font-family: sans-serif; }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  #crosshair {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: 22px; height: 22px; pointer-events: none; z-index: 10;
+  }
+  #crosshair::before, #crosshair::after {
+    content: ""; position: absolute; background: rgba(255,255,255,0.92);
+    box-shadow: 0 0 3px rgba(0,0,0,0.75);
+  }
+  #crosshair::before { left: 10px; top: 0; width: 2px; height: 22px; }
+  #crosshair::after { left: 0; top: 10px; width: 22px; height: 2px; }
+
+  #joyBase {
+    position: fixed; left: 20px; bottom: 86px; width: 112px; height: 112px;
+    border-radius: 50%; background: rgba(15,23,42,0.42); border: 2px solid rgba(255,255,255,0.45);
+    z-index: 20;
+  }
+  #joyKnob {
+    position: absolute; left: 34px; top: 34px; width: 44px; height: 44px;
+    border-radius: 50%; background: rgba(255,255,255,0.82);
+  }
+
+  .actBtn {
+    position: fixed; width: 64px; height: 64px; border-radius: 50%;
+    border: 2.5px solid rgba(255,255,255,0.7); color: #fff; font-size: 24px;
+    display: flex; align-items: center; justify-content: center; font-weight: 900;
+    z-index: 20; box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+  }
+  #btnJump  { right: 20px; bottom: 162px; background: rgba(14,165,233,0.78); }
+  #btnBreak { right: 94px; bottom: 92px;  background: rgba(239,68,68,0.82); }
+  #btnPlace { right: 20px; bottom: 92px;  background: rgba(34,197,94,0.82); }
+
+  #hotbar {
+    position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%);
+    display: flex; gap: 6px; padding: 6px; border-radius: 16px;
+    background: rgba(15,23,42,0.72); border: 2px solid rgba(255,255,255,0.28); z-index: 20;
+  }
+  .slot {
+    width: 48px; height: 48px; border-radius: 10px; position: relative;
+    background: rgba(255,255,255,0.12); border: 2px solid rgba(255,255,255,0.22);
+    display: flex; align-items: center; justify-content: center; font-size: 22px;
+  }
+  .slot.active { border-color: #fbbf24; background: rgba(251,191,36,0.28); }
+  .slot span {
+    position: absolute; right: 3px; bottom: 1px; color: #fff;
+    font-size: 11px; font-weight: 900; text-shadow: 0 1px 2px #000;
+  }
+
+  #errBox {
+    display: none; position: fixed; inset: 0; background: #0f172a; color: #fff;
+    align-items: center; justify-content: center; text-align: center; padding: 24px; z-index: 99;
+  }
+</style>
+</head>
+<body>
+<div id="crosshair"></div>
+<div id="joyBase"><div id="joyKnob"></div></div>
+<div id="btnJump" class="actBtn">⬆️</div>
+<div id="btnBreak" class="actBtn">⛏️</div>
+<div id="btnPlace" class="actBtn">🧱</div>
+
+<div id="hotbar">
+  <div class="slot active" data-type="grass">🟩<span id="c_grass">12</span></div>
+  <div class="slot" data-type="dirt">🟫<span id="c_dirt">12</span></div>
+  <div class="slot" data-type="stone">🪨<span id="c_stone">12</span></div>
+  <div class="slot" data-type="wood">🪵<span id="c_wood">12</span></div>
+</div>
+
+<div id="errBox">
+  <div>
+    <h2>3D Motor Yüklenemedi</h2>
+    <p>3D dünyayı açmak için internet bağlantısı gerekiyor.</p>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function() {
+  if (typeof THREE === 'undefined') {
+    document.getElementById('errBox').style.display = 'flex';
+    return;
+  }
+
+  const WORLD_SIZE = 18;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x7dd3fc);
+  scene.fog = new THREE.Fog(0x7dd3fc, 16, 42);
+
+  const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 80);
+  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  document.body.appendChild(renderer.domElement);
+
+  const amb = new THREE.AmbientLight(0xffffff, 0.78);
+  scene.add(amb);
+  const sun = new THREE.DirectionalLight(0xfffbeb, 0.68);
+  sun.position.set(18, 28, 12);
+  scene.add(sun);
+
+  const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
+  for (let i = 0; i < 6; i++) {
+    const c = new THREE.Mesh(new THREE.BoxGeometry(4, 0.7, 2.5), cloudMat);
+    c.position.set(Math.random() * WORLD_SIZE, 13 + Math.random() * 2, Math.random() * WORLD_SIZE);
+    scene.add(c);
+  }
+
+  function makeTex(base, dots, topStripe) {
+    const cv = document.createElement('canvas');
+    cv.width = 16; cv.height = 16;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = base;
+    ctx.fillRect(0, 0, 16, 16);
+    for (let i = 0; i < 38; i++) {
+      ctx.fillStyle = dots[i % dots.length];
+      ctx.fillRect(Math.floor(Math.random() * 16), Math.floor(Math.random() * 16), 2, 2);
+    }
+    if (topStripe) {
+      ctx.fillStyle = topStripe;
+      ctx.fillRect(0, 0, 16, 4);
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestFilter;
+    return tex;
+  }
+
+  const mats = {
+    grass: [
+      new THREE.MeshLambertMaterial({ map: makeTex('#8b5a2b', ['#6b4226', '#9a6635'], '#22c55e') }),
+      new THREE.MeshLambertMaterial({ map: makeTex('#8b5a2b', ['#6b4226', '#9a6635'], '#22c55e') }),
+      new THREE.MeshLambertMaterial({ map: makeTex('#22c55e', ['#16a34a', '#4ade80']) }),
+      new THREE.MeshLambertMaterial({ map: makeTex('#8b5a2b', ['#6b4226']) }),
+      new THREE.MeshLambertMaterial({ map: makeTex('#8b5a2b', ['#6b4226', '#9a6635'], '#22c55e') }),
+      new THREE.MeshLambertMaterial({ map: makeTex('#8b5a2b', ['#6b4226', '#9a6635'], '#22c55e') }),
+    ],
+    dirt: new THREE.MeshLambertMaterial({ map: makeTex('#8b5a2b', ['#6b4226', '#a16207']) }),
+    stone: new THREE.MeshLambertMaterial({ map: makeTex('#64748b', ['#475569', '#94a3b8']) }),
+    wood: new THREE.MeshLambertMaterial({ map: makeTex('#78350f', ['#5c280b', '#92400e']) }),
+    leaves: new THREE.MeshLambertMaterial({ map: makeTex('#15803d', ['#166534', '#22c55e']) }),
+    gold: new THREE.MeshLambertMaterial({ map: makeTex('#64748b', ['#facc15', '#fde047', '#475569']) }),
+    diamond: new THREE.MeshLambertMaterial({ map: makeTex('#0e7490', ['#22d3ee', '#67e8f9', '#ecfeff']) }),
+    bedrock: new THREE.MeshLambertMaterial({ map: makeTex('#1e293b', ['#0f172a', '#334155']) }),
+  };
+
+  const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+  const blocks = new Map();
+  const meshes = [];
+
+  function keyOf(x, y, z) { return x + ',' + y + ',' + z; }
+
+  function addBlock(x, y, z, type) {
+    const k = keyOf(x, y, z);
+    if (blocks.has(k)) return;
+    const mesh = new THREE.Mesh(boxGeo, mats[type]);
+    mesh.position.set(x + 0.5, y + 0.5, z + 0.5);
+    mesh.userData = { x, y, z, type, key: k };
+    scene.add(mesh);
+    blocks.set(k, mesh);
+    meshes.push(mesh);
+  }
+
+  function removeBlockByKey(k) {
+    const mesh = blocks.get(k);
+    if (!mesh) return;
+    scene.remove(mesh);
+    blocks.delete(k);
+    const idx = meshes.indexOf(mesh);
+    if (idx !== -1) meshes.splice(idx, 1);
+  }
+  window.confirmRemoveBlock = removeBlockByKey;
+
+  for (let x = 0; x < WORLD_SIZE; x++) {
+    for (let z = 0; z < WORLD_SIZE; z++) {
+      const h = 3 + Math.round(Math.sin(x * 0.35) * Math.cos(z * 0.35) + 1);
+      for (let y = 0; y <= h; y++) {
+        let t = 'stone';
+        if (y === 0) t = 'bedrock';
+        else if (y === h) t = 'grass';
+        else if (y === h - 1) t = 'dirt';
+        else if (Math.random() < 0.14) t = 'gold';
+        addBlock(x, y, z, t);
+      }
+      if (x > 2 && x < WORLD_SIZE - 3 && z > 2 && z < WORLD_SIZE - 3 && Math.random() < 0.045) {
+        addBlock(x, h + 1, z, 'wood');
+        addBlock(x, h + 2, z, 'wood');
+        addBlock(x, h + 3, z, 'wood');
+        for (let lx = -1; lx <= 1; lx++) {
+          for (let lz = -1; lz <= 1; lz++) {
+            addBlock(x + lx, h + 3, z + lz, 'leaves');
+            addBlock(x + lx, h + 4, z + lz, 'leaves');
+          }
+        }
+      }
+    }
+  }
+
+  let dPlaced = 0;
+  while (dPlaced < 7) {
+    const rx = 2 + Math.floor(Math.random() * (WORLD_SIZE - 4));
+    const rz = 2 + Math.floor(Math.random() * (WORLD_SIZE - 4));
+    for (let ry = 8; ry >= 2; ry--) {
+      if (blocks.has(keyOf(rx, ry, rz)) && !blocks.has(keyOf(rx, ry + 1, rz))) {
+        addBlock(rx, ry + 1, rz, 'diamond');
+        dPlaced++;
+        break;
+      }
+    }
+  }
+
+  const wire = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(1.02, 1.02, 1.02)),
+    new THREE.LineBasicMaterial({ color: 0xffffff })
+  );
+  wire.visible = false;
+  scene.add(wire);
+
+  const player = { x: WORLD_SIZE / 2, y: 7.5, z: WORLD_SIZE / 2, vy: 0, yaw: 0, pitch: -0.15, onGround: false };
+  const inv = { grass: 12, dirt: 12, stone: 12, wood: 12 };
+  let selectedType = 'grass';
+
+  function updateInvUI() {
+    document.getElementById('c_grass').textContent = inv.grass;
+    document.getElementById('c_dirt').textContent = inv.dirt;
+    document.getElementById('c_stone').textContent = inv.stone;
+    document.getElementById('c_wood').textContent = inv.wood;
+  }
+
+  document.querySelectorAll('.slot').forEach(el => {
+    el.addEventListener('touchstart', e => {
+      e.stopPropagation();
+      document.querySelectorAll('.slot').forEach(s => s.classList.remove('active'));
+      el.classList.add('active');
+      selectedType = el.dataset.type;
+    });
+  });
+
+  let lookTouchId = null, lastX = 0, lastY = 0;
+  renderer.domElement.addEventListener('touchstart', e => {
+    for (const t of e.changedTouches) {
+      if (lookTouchId === null) {
+        lookTouchId = t.identifier;
+        lastX = t.clientX;
+        lastY = t.clientY;
+      }
+    }
+  });
+  renderer.domElement.addEventListener('touchmove', e => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === lookTouchId) {
+        const dx = t.clientX - lastX;
+        const dy = t.clientY - lastY;
+        lastX = t.clientX;
+        lastY = t.clientY;
+        player.yaw -= dx * 0.0055;
+        player.pitch = Math.max(-1.35, Math.min(1.35, player.pitch - dy * 0.0055));
+      }
+    }
+  });
+  renderer.domElement.addEventListener('touchend', e => {
+    for (const t of e.changedTouches) {
+      if (t.identifier === lookTouchId) lookTouchId = null;
+    }
+  });
+
+  let joyX = 0, joyY = 0, joyId = null;
+  const joyBase = document.getElementById('joyBase');
+  const joyKnob = document.getElementById('joyKnob');
+
+  joyBase.addEventListener('touchstart', e => {
+    e.stopPropagation();
+    const t = e.changedTouches[0];
+    joyId = t.identifier;
+    moveJoy(t);
+  });
+  joyBase.addEventListener('touchmove', e => {
+    e.stopPropagation();
+    for (const t of e.changedTouches) {
+      if (t.identifier === joyId) moveJoy(t);
+    }
+  });
+  joyBase.addEventListener('touchend', e => {
+    e.stopPropagation();
+    joyId = null; joyX = 0; joyY = 0;
+    joyKnob.style.left = '34px'; joyKnob.style.top = '34px';
+  });
+
+  function moveJoy(t) {
+    const r = joyBase.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    let dx = t.clientX - cx;
+    let dy = t.clientY - cy;
+    const maxR = 36;
+    const d = Math.hypot(dx, dy);
+    if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
+    joyKnob.style.left = (34 + dx) + 'px';
+    joyKnob.style.top = (34 + dy) + 'px';
+    joyX = dx / maxR;
+    joyY = dy / maxR;
+  }
+
+  document.getElementById('btnJump').addEventListener('touchstart', e => {
+    e.stopPropagation();
+    if (player.onGround) { player.vy = 0.22; player.onGround = false; }
+  });
+
+  const raycaster = new THREE.Raycaster();
+  raycaster.far = 5.5;
+
+  function getTarget() {
+    raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+    const hits = raycaster.intersectObjects(meshes, false);
+    return hits.length > 0 ? hits[0] : null;
+  }
+
+  document.getElementById('btnBreak').addEventListener('touchstart', e => {
+    e.stopPropagation();
+    const hit = getTarget();
+    if (!hit) return;
+    const d = hit.object.userData;
+    if (d.type === 'bedrock') return;
+
+    if (d.type === 'diamond') {
+      if (window.BilsemBridge) window.BilsemBridge.postMessage('diamond:' + d.key);
+      return;
+    }
+    if (d.type === 'gold') {
+      if (window.BilsemBridge) window.BilsemBridge.postMessage('gold');
+      removeBlockByKey(d.key);
+      return;
+    }
+    if (inv[d.type] !== undefined) {
+      inv[d.type]++;
+      updateInvUI();
+    }
+    removeBlockByKey(d.key);
+  });
+
+  document.getElementById('btnPlace').addEventListener('touchstart', e => {
+    e.stopPropagation();
+    if (inv[selectedType] <= 0) return;
+    const hit = getTarget();
+    if (!hit) return;
+    const d = hit.object.userData;
+    const n = hit.face.normal;
+    const nx = d.x + Math.round(n.x);
+    const ny = d.y + Math.round(n.y);
+    const nz = d.z + Math.round(n.z);
+
+    if (nx < 0 || nx >= WORLD_SIZE || nz < 0 || nz >= WORLD_SIZE || ny < 1 || ny > 14) return;
+    if (Math.abs((nx + 0.5) - player.x) < 0.72 && Math.abs((nz + 0.5) - player.z) < 0.72 &&
+        ny >= Math.floor(player.y) && ny <= Math.floor(player.y + 1.5)) return;
+
+    addBlock(nx, ny, nz, selectedType);
+    inv[selectedType]--;
+    updateInvUI();
+  });
+
+  function isSolidAt(x, y, z) {
+    return blocks.has(keyOf(Math.floor(x), Math.floor(y), Math.floor(z)));
+  }
+
+  function collides(px, py, pz) {
+    const r = 0.28;
+    const pts = [
+      [px - r, pz - r], [px + r, pz - r],
+      [px - r, pz + r], [px + r, pz + r]
+    ];
+    for (const [cx, cz] of pts) {
+      if (isSolidAt(cx, py + 0.05, cz) || isSolidAt(cx, py + 0.9, cz) || isSolidAt(cx, py + 1.55, cz)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function animate() {
+    requestAnimationFrame(animate);
+
+    const speed = 0.085;
+    const fwdX = -Math.sin(player.yaw);
+    const fwdZ = -Math.cos(player.yaw);
+    const rightX = Math.cos(player.yaw);
+    const rightZ = -Math.sin(player.yaw);
+
+    const mx = (fwdX * (-joyY) + rightX * joyX) * speed;
+    const mz = (fwdZ * (-joyY) + rightZ * joyX) * speed;
+
+    const nx = Math.max(0.5, Math.min(WORLD_SIZE - 0.5, player.x + mx));
+    if (!collides(nx, player.y, player.z)) player.x = nx;
+
+    const nz = Math.max(0.5, Math.min(WORLD_SIZE - 0.5, player.z + mz));
+    if (!collides(player.x, player.y, nz)) player.z = nz;
+
+    player.vy = Math.max(-0.35, player.vy - 0.012);
+    const ny = player.y + player.vy;
+    if (!collides(player.x, ny, player.z)) {
+      player.y = ny;
+      player.onGround = false;
+    } else {
+      if (player.vy < 0) player.onGround = true;
+      player.vy = 0;
+    }
+
+    camera.position.set(player.x, player.y + 1.48, player.z);
+    camera.rotation.order = 'YXZ';
+    camera.rotation.y = player.yaw;
+    camera.rotation.x = player.pitch;
+
+    const hit = getTarget();
+    if (hit) {
+      wire.visible = true;
+      wire.position.copy(hit.object.position);
+    } else {
+      wire.visible = false;
+    }
+
+    renderer.render(scene, camera);
+  }
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  animate();
+})();
+</script>
+</body>
+</html>
+''';
