@@ -315,58 +315,79 @@ class _LessonScreenState extends State<LessonScreen> {
 
       case QuestionCategory.numberSeries:
         final nums = ['2', '5', '8', _step == 3 ? '11' : '?'];
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(3, (i) {
-                return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: AnimatedOpacity(
-                    duration: const Duration(milliseconds: 350),
-                    opacity: _step > i ? 1 : 0.15,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(color: Colors.green.shade100, borderRadius: BorderRadius.circular(8)),
-                      child: const Text('+3', style: TextStyle(fontWeight: FontWeight.w900, color: Colors.green)),
-                    ),
-                  ),
-                );
-              }),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(
-                4,
-                (i) => _box(Text(nums[i], style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)), active: _step == i, border: Colors.green),
-              ),
-            ),
-          ],
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: List.generate(
+            4,
+            (i) => _box(Text(nums[i], style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)), active: _step == i, border: Colors.green),
+          ),
         );
 
       case QuestionCategory.cubeCounting:
         return Row(
           mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _box(const Icon(Icons.view_in_ar_rounded, color: Colors.indigo, size: 30), active: _step >= 2, border: Colors.indigo),
-                const SizedBox(height: 6),
-                _box(const Icon(Icons.view_in_ar_rounded, color: Colors.indigo, size: 30), active: _step >= 1, border: Colors.indigo),
-              ],
-            ),
-            _box(const Icon(Icons.view_in_ar_rounded, color: Colors.indigo, size: 30), active: _step >= 3, border: Colors.indigo),
-            const SizedBox(width: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(color: Colors.indigo.shade50, borderRadius: BorderRadius.circular(14)),
-              child: Text('Toplam: ${_step == 0 ? "?" : _step}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Colors.indigo)),
-            ),
+            _box(const Icon(Icons.view_in_ar_rounded, color: Colors.indigo, size: 30), active: _step >= 1, border: Colors.indigo),
+            _box(const Icon(Icons.view_in_ar_rounded, color: Colors.indigo, size: 30), active: _step >= 2, border: Colors.indigo),
+            _box(Text('${_step == 0 ? "?" : _step}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Colors.indigo)), active: _step == 3, border: Colors.indigo),
           ],
+        );
+
+      case QuestionCategory.topView:
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _box(const Text('🦅', style: TextStyle(fontSize: 28)), active: _step == 1, border: Colors.blue),
+            const Icon(Icons.arrow_forward_rounded, size: 28, color: Colors.blue),
+            _box(const Icon(Icons.grid_on_rounded, color: Colors.blue, size: 30), active: _step >= 2, border: Colors.blue),
+          ],
+        );
+
+      case QuestionCategory.balanceScale:
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('⭐ = 🍎🍎', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: _step == 1 ? Colors.amber.shade800 : Colors.black87)),
+            const SizedBox(height: 8),
+            Text(_step >= 3 ? '🔷 = 🍎🍎🍎' : '🔷 = ⭐ + 🍎', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+          ],
+        );
+
+      case QuestionCategory.analogy:
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _box(const Icon(Icons.star_rounded, color: Colors.blue, size: 30), active: _step == 0, border: Colors.purple),
+            const Text(' ➔ ', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+            _box(const Icon(Icons.star_border_rounded, color: Colors.red, size: 30), active: _step >= 2, border: Colors.purple),
+          ],
+        );
+
+      case QuestionCategory.rotation:
+        return AnimatedRotation(
+          turns: _step * 0.25,
+          duration: const Duration(milliseconds: 450),
+          child: _box(const Icon(Icons.arrow_upward_rounded, color: Colors.teal, size: 34), active: true, border: Colors.teal),
+        );
+
+      case QuestionCategory.shadow:
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _box(const Icon(Icons.star_rounded, color: Color(0xFF1E293B), size: 34), active: _step <= 1, border: Colors.black87),
+            const Text(' = ', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+            _box(const Icon(Icons.star_rounded, color: Colors.orange, size: 34), active: _step >= 2, border: Colors.orange),
+          ],
+        );
+
+      case QuestionCategory.domino:
+        final vals = ['1|2', '2|3', '3|4', _step == 3 ? '4|5' : '?'];
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: List.generate(
+            4,
+            (i) => _box(Text(vals[i], style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)), active: _step == i, border: Colors.pink),
+          ),
         );
 
       case QuestionCategory.memory:
@@ -387,26 +408,11 @@ class _LessonScreenState extends State<LessonScreen> {
         );
 
       case QuestionCategory.cipher:
-        return Column(
-          mainAxisSize: MainAxisSize.min,
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: const [
-                Icon(Icons.star_rounded, color: Colors.amber, size: 28),
-                Text(' = 4    ', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
-                Icon(Icons.favorite_rounded, color: Colors.red, size: 26),
-                Text(' = 7', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
-              ],
-            ),
-            const SizedBox(height: 14),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                _box(_step >= 2 ? const Text('4', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)) : const Icon(Icons.star_rounded, color: Colors.amber, size: 30), active: _step == 2, border: Colors.amber),
-                _box(_step >= 3 ? const Text('7', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)) : const Icon(Icons.favorite_rounded, color: Colors.red, size: 28), active: _step == 3, border: Colors.red),
-              ],
-            ),
+            _box(_step >= 2 ? const Text('4', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)) : const Icon(Icons.star_rounded, color: Colors.amber, size: 30), active: _step == 2, border: Colors.amber),
+            _box(_step >= 3 ? const Text('7', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)) : const Icon(Icons.favorite_rounded, color: Colors.red, size: 28), active: _step == 3, border: Colors.red),
           ],
         );
 
@@ -416,42 +422,16 @@ class _LessonScreenState extends State<LessonScreen> {
           children: [
             _box(const Icon(Icons.arrow_forward_rounded, color: Colors.blue, size: 34), active: _step == 1, border: Colors.blue),
             Container(width: 5, height: 85, margin: const EdgeInsets.symmetric(horizontal: 14), decoration: BoxDecoration(color: Colors.orange, borderRadius: BorderRadius.circular(4))),
-            AnimatedOpacity(
-              duration: const Duration(milliseconds: 400),
-              opacity: _step >= 2 ? 1 : 0.15,
-              child: _box(const Icon(Icons.arrow_back_rounded, color: Colors.blue, size: 34), active: _step >= 2, border: Colors.orange),
-            ),
+            _box(const Icon(Icons.arrow_back_rounded, color: Colors.blue, size: 34), active: _step >= 2, border: Colors.orange),
           ],
         );
 
       case QuestionCategory.wholePart:
-        return Column(
-          mainAxisSize: MainAxisSize.min,
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _box(const SizedBox(), bg: Colors.teal),
-                _box(const SizedBox(), bg: Colors.amber),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _box(const SizedBox(), bg: Colors.amber),
-                AnimatedSlide(
-                  duration: const Duration(milliseconds: 500),
-                  offset: _step >= 2 ? Offset.zero : const Offset(0.55, 0.3),
-                  child: _box(
-                    _step >= 2 ? const SizedBox() : const Text('?', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
-                    bg: _step >= 2 ? Colors.teal : Colors.grey.shade200,
-                    active: _step >= 2,
-                    border: Colors.teal,
-                  ),
-                ),
-              ],
-            ),
+            _box(const SizedBox(), bg: Colors.teal),
+            _box(_step >= 2 ? const SizedBox() : const Text('?', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)), bg: _step >= 2 ? Colors.amber : Colors.grey.shade200, active: _step >= 2, border: Colors.teal),
           ],
         );
     }
@@ -460,50 +440,35 @@ class _LessonScreenState extends State<LessonScreen> {
   (String, List<String>) _lessonData(QuestionCategory cat) {
     switch (cat) {
       case QuestionCategory.pattern:
-        return (
-          'Altın Kural: Şekiller belirli bir sırayla tekrar eder. Önce şekle, sonra renge bak!',
-          ['1. kutuda Turuncu Yıldız var.', '2. kutuda Mavi Kare geliyor.', '3. kutuda tekrar Turuncu Yıldız!', 'Sıra Mavi Karede! İşte cevap bulundu!'],
-        );
+        return ('Altın Kural: Şekiller belirli bir sırayla tekrar eder. Önce şekle, sonra renge bak!', ['1. kutuda Turuncu Yıldız var.', '2. kutuda Mavi Kare geliyor.', '3. kutuda tekrar Turuncu Yıldız!', 'Sıra Mavi Karede!']);
       case QuestionCategory.matrix:
-        return (
-          'Altın Kural: Her satırda tüm şekiller birer kez yer alır. Eksik olanı bul!',
-          ['Üst satıra bak: Daire, Üçgen ve Kare var.', 'Alt satırda Daire ve Üçgen var, biri eksik!', 'Her sütunun rengi aynı kalıyor.', 'Eksik olan Yeşil Kare yerine oturdu!'],
-        );
+        return ('Altın Kural: Her satırda tüm şekiller birer kez yer alır. Eksik olanı bul!', ['Üst satıra bak: Daire, Üçgen ve Kare var.', 'Alt satırda biri eksik!', 'Her sütunun rengi aynı kalıyor.', 'Eksik olan Yeşil Kare yerine oturdu!']);
       case QuestionCategory.oddOneOut:
-        return (
-          'Altın Kural: 4 şekilden 3 tanesi aynı özellikte, sadece 1 tanesi kuralı bozar!',
-          ['Şekillerin hepsine dedektif gibi bakalım.', 'Üç yıldızın içi tamamen mor dolu.', 'Ama 3. yıldızın içi boş! Kuralı bozan bu!', 'Unutma: Şeklin dönmesi onu farklı yapmaz.'],
-        );
+        return ('Altın Kural: 4 şekilden 3 tanesi aynı özellikte, sadece 1 tanesi kuralı bozar!', ['Şekillerin hepsine dedektif gibi bakalım.', 'Üç yıldızın içi tamamen mor dolu.', 'Ama 3. yıldızın içi boş!', 'Kuralı bozan farklı şekli bulduk!']);
       case QuestionCategory.numberSeries:
-        return (
-          'Altın Kural: Komşu sayılar arasındaki farkı bulmak sırrı hemen çözer!',
-          ['2 sayısından 5 sayısına +3 eklenmiş.', '5 sayısından 8 sayısına yine +3 eklenmiş.', 'Harika! Kuralımız hep +3 eklemek.', '8 + 3 = 11 eder! Cevap 11!'],
-        );
+        return ('Altın Kural: Komşu sayılar arasındaki farkı bulmak sırrı hemen çözer!', ['2 sayısından 5 sayısına +3 eklenmiş.', '5 sayısından 8 sayısına yine +3 eklenmiş.', 'Kuralımız hep +3 eklemek.', '8 + 3 = 11 eder!']);
       case QuestionCategory.cubeCounting:
-        return (
-          'Altın Kural: Hiçbir küp havada duramaz; altta saklanan destek küplerini mutlaka say!',
-          ['Önce en alttaki gizli destek küpünü sayalım: 1.', 'Onun tam üstündeki küpü ekleyelim: 2.', 'Yanındaki tekli küpü de sayalım: 3.', 'Toplam 3 küp var! Çok kolay değil mi?'],
-        );
+        return ('Altın Kural: Hiçbir küp havada duramaz; altta saklanan destek küplerini mutlaka say!', ['Önce en alttaki gizli destek küpünü sayalım.', 'Onun tam üstündeki küpü ekleyelim.', 'Yanındaki küpü de sayalım.', 'Toplam küp sayısını kolayca bulduk!']);
+      case QuestionCategory.topView:
+        return ('Altın Kural: Bir kuş gibi tam tepeden bak! Kulelerin boyu değil, yeri önemlidir.', ['3D küp yapısına tam yukarıdan baktığını hayal et.', 'Küp olan her kare tepeden dolu görünür.', 'Küp olmayan boş yerler beyaz kalır.', 'Kuşbakışı haritayı kolayca eşleştirdik!']);
+      case QuestionCategory.balanceScale:
+        return ('Altın Kural: İlk terazide bulduğun değeri ikinci terazide yerine koy!', ['1 Yıldız = 2 Elma ağırlığında.', 'İkinci terazide Yıldız yerine 2 Elma koyalım.', '2 Elma + 1 Elma = 3 Elma eder.', 'Yani 1 Elmas = 3 Elma dengesini sağlar!']);
+      case QuestionCategory.analogy:
+        return ('Altın Kural: Birinci şekil ikinciye nasıl dönüştüyse, üçüncüye de aynı kuralı uygula!', ['Üstteki şekil önce renk değiştirmiş.', 'Sonra içi boşalmış ve dönmüş.', 'Aynı değişimi alttaki şekle uygulayalım.', 'İşte doğru dönüşüm bulundu!']);
+      case QuestionCategory.rotation:
+        return ('Altın Kural: Sadece tek bir köşeyi veya oku gözünle takip et!', ['Şeklin başlangıç yönüne dikkatlice bak.', 'Saat yönünde 90° döndür.', 'Köşedeki rengin yeni yerini kontrol et.', 'Doğru döndürülmüş hali kolayca bulduk!']);
+      case QuestionCategory.shadow:
+        return ('Altın Kural: Gölgenin sivri uçları ve açısı orijinal şekille birebir aynıdır!', ['Siyah gölgenin dış hatlarına odaklan.', 'Sivri uçların hangi yöne baktığını belirle.', 'Dönmüş veya farklı şekilleri ele.', 'Gölgeye tam oturan şekil bulundu!']);
+      case QuestionCategory.domino:
+        return ('Altın Kural: Domino taşlarının üstünü ayrı, altını ayrı örüntü gibi çöz!', ['Üst noktalar 1, 2, 3 diye +1 artıyor.', 'Alt noktalar 2, 3, 4 diye +1 artıyor.', 'Sıradaki taşın üstü 4, altı 5 olmalı.', '4 | 5 domino taşı doğru cevap!']);
       case QuestionCategory.memory:
-        return (
-          'Altın Kural: Şekilleri soldan sağa sırayla aklında hikâye gibi tut!',
-          ['Pati, Kalp ve Şimşek... Dikkatlice izle!', 'Renklerini ve yerlerini aklına kaydet.', 'Hop! Kartlar kapandı. Ortadaki hangisiydi?', 'Doğru bildin! Ortadaki Pembe Kalpti!'],
-        );
+        return ('Altın Kural: Şekilleri soldan sağa sırayla aklında hikâye gibi tut!', ['Şekilleri dikkatlice izle!', 'Renklerini ve yerlerini aklına kaydet.', 'Kartlar kapandı. İstenen sıradaki hangisiydi?', 'Doğru bildin!']);
       case QuestionCategory.cipher:
-        return (
-          'Altın Kural: Aynı sembol her zaman aynı rakam demektir!',
-          ['İpucumuza bakalım: Yıldız = 4, Kalp = 7.', 'Şimdi şifreli sembolleri sırayla çözelim.', 'Yıldız yerine hemen 4 yazıyoruz.', 'Kalp yerine 7 yazıyoruz: Şifre 47!'],
-        );
+        return ('Altın Kural: Aynı sembol her zaman aynı rakam demektir!', ['İpucundan her sembolün rakamını bul.', 'Şimdi şifreli sembolleri sırayla çözelim.', 'Yıldız yerine 4 yazıyoruz.', 'Kalp yerine 7 yazıyoruz: 47!']);
       case QuestionCategory.symmetry:
-        return (
-          'Altın Kural: Ortadaki çizgi bir aynadır! Yönler aynada tam tersine döner.',
-          ['Soldaki mavi ok sağa doğru bakıyor.', 'Ortadaki turuncu çizgi bizim aynamız.', 'Aynadaki yansıma tam tersi, sola bakar!', 'Renk ve şekil değişmez, sadece yön döner!'],
-        );
+        return ('Altın Kural: Ortadaki çizgi bir aynadır! Yönler aynada tam tersine döner.', ['Soldaki ok sağa doğru bakıyor.', 'Ortadaki çizgi bizim aynamız.', 'Aynadaki yansıma tam tersi, sola bakar!', 'Renk değişmez, sadece yön döner!']);
       case QuestionCategory.wholePart:
-        return (
-          'Altın Kural: Çapraz ve yan renklere bakarak eksik köşeyi tamamla!',
-          ['Üstteki ve yandaki renk sırasına bakalım.', 'Çapraz köşeler hep aynı renkte devam ediyor.', 'Eksik köşeye Turkuaz parça kayarak geliyor!', 'Desenimiz kusursuz tamamlandı!'],
-        );
+        return ('Altın Kural: Çapraz ve yan renklere bakarak eksik köşeyi tamamla!', ['Üstteki ve yandaki renk sırasına bakalım.', 'Çapraz köşeler simetrik devam ediyor.', 'Eksik köşeye doğru parça oturuyor!', 'Desenimiz tamamlandı!']);
     }
   }
 }
