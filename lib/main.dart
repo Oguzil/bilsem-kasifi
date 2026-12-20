@@ -5,6 +5,7 @@ import 'engine/question_engine.dart';
 import 'models/bilsem_models.dart';
 import 'screens/avatar_shop_screen.dart';
 import 'screens/lesson_screen.dart';
+import 'screens/maze_path_screen.dart';
 import 'screens/mining_game_screen.dart';
 import 'screens/quiz_screen.dart';
 import 'screens/sequence_memory_screen.dart';
@@ -1169,6 +1170,56 @@ class _MainShellState extends State<MainShell> {
                 ),
                 Icon(Icons.arrow_forward_ios_rounded,
                     size: 16, color: Color(0xFF0284C7)),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        GestureDetector(
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => MazePathScreen(
+                  grade: _grade,
+                  onEarnStars: _earnBonusStars,
+                ),
+              ),
+            );
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFECFDF5),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: const Color(0xFF059669), width: 2),
+            ),
+            child: const Row(
+              children: [
+                Text('🗺️', style: TextStyle(fontSize: 24)),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Yol Bulma (Labirent)',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFF065F46),
+                        ),
+                      ),
+                      Text(
+                        'Engelleri aşarak hazineye giden rotayı bul',
+                        style:
+                            TextStyle(fontSize: 11, color: Color(0xFF047857)),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.arrow_forward_ios_rounded,
+                    size: 16, color: Color(0xFF059669)),
               ],
             ),
           ),
