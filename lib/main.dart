@@ -8,6 +8,7 @@ import 'screens/lesson_screen.dart';
 import 'screens/mining_game_screen.dart';
 import 'screens/quiz_screen.dart';
 import 'screens/solution_screen.dart';
+import 'screens/treasure_map_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -71,6 +72,8 @@ class _MainShellState extends State<MainShell> {
   String _selectedFrame = 'fr_none';
   Set<String> _unlockedAvatars = {'mascot'};
   Set<String> _unlockedGears = {'hat_none', 'gl_none', 'fr_none'};
+  Set<String> _claimedMapRewards = {};
+  String _lastDailyChestDate = '';
 
   final Map<String, Set<int>> _solvedMap = {};
   final Map<String, int> _catCorrect = {};
@@ -160,6 +163,9 @@ class _MainShellState extends State<MainShell> {
       _unlockedGears =
           (p.getStringList('unlockedGears') ?? ['hat_none', 'gl_none', 'fr_none'])
               .toSet();
+      _claimedMapRewards =
+          (p.getStringList('claimedMapRewards') ?? []).toSet();
+      _lastDailyChestDate = p.getString('lastDailyChestDate') ?? '';
 
       final solvedStr = p.getString('solvedMap');
       if (solvedStr != null) {
@@ -212,6 +218,8 @@ class _MainShellState extends State<MainShell> {
     await p.setString('selectedFrame', _selectedFrame);
     await p.setStringList('unlockedAvatars', _unlockedAvatars.toList());
     await p.setStringList('unlockedGears', _unlockedGears.toList());
+    await p.setStringList('claimedMapRewards', _claimedMapRewards.toList());
+    await p.setString('lastDailyChestDate', _lastDailyChestDate);
     await p.setInt(_kWinStart, _cycleWindowStartMs);
     await p.setInt(_kCycleSolved, _cycleSolved);
 
@@ -229,6 +237,14 @@ class _MainShellState extends State<MainShell> {
   int _solvedCount(QuestionCategory cat) =>
       _solvedMap[_key(_grade, cat)]?.length ?? 0;
 
+  int _totalSolvedAcrossGrades(QuestionCategory cat) {
+    int sum = 0;
+    for (int g = 1; g <= 3; g++) {
+      sum += _solvedMap[_key(g, cat)]?.length ?? 0;
+    }
+    return sum;
+  }
+
   int _catAccuracy(QuestionCategory cat) {
     final k = _key(_grade, cat);
     final tot = _catTotal[k] ?? 0;
@@ -239,6 +255,41 @@ class _MainShellState extends State<MainShell> {
   void _earnBonusStars(int amount) {
     setState(() => _stars += amount);
     _saveData();
+  }
+
+  void _claimIslandReward(String rewardId, int amount) {
+    if (_claimedMapRewards.contains(rewardId)) return;
+    setState(() {
+      _claimedMapRewards.add(rewardId);
+      _stars += amount;
+    });
+    _saveData();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          '🎉 Ada hazinesi açıldı! +$amount ⭐ kazandın!',
+          style: const TextStyle(fontWeight: FontWeight.w900),
+        ),
+      ),
+    );
+  }
+
+  void _claimDailyChest() {
+    final today = _todayKey();
+    if (_lastDailyChestDate == today) return;
+    setState(() {
+      _lastDailyChestDate = today;
+      _stars += 50;
+    });
+    _saveData();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          '🎁 Günlük Hazine Sandığı açıldı! +50 ⭐ kazandın!',
+          style: TextStyle(fontWeight: FontWeight.w900),
+        ),
+      ),
+    );
   }
 
   void _onAnswered(
@@ -430,8 +481,31 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
+    final todayKey = _todayKey();
+    final todayLog = _dailyLogs[todayKey];
+    final todayTotal = todayLog?['total'] as int? ?? 0;
+    final todayCorrect = todayLog?['correct'] as int? ?? 0;
+
     final pages = [
       _buildHome(),
+      TreasureMapScreen(
+        grade: _grade,
+        stars: _stars,
+        streakDays: _streakDays,
+        totalAnswered: _totalAnswered,
+        todayTotal: todayTotal,
+        todayCorrect: todayCorrect,
+        solvedCountOf: _totalSolvedAcrossGrades,
+        claimedRewards: _claimedMapRewards,
+        dailyChestClaimed: _lastDailyChestDate == todayKey,
+        onClaimIslandReward: _claimIslandReward,
+        onClaimDailyChest: _claimDailyChest,
+        onStartIslandQuiz: (title, cat, count) => _startQuiz(
+          title: title,
+          category: cat,
+          count: count,
+        ),
+      ),
       _buildMistakes(),
       _buildBadges(),
       _buildParent(),
@@ -440,7 +514,7 @@ class _MainShellState extends State<MainShell> {
     return Scaffold(
       body: SafeArea(child: pages[_tab]),
       bottomNavigationBar: Container(
-        margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+        margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
         decoration: BoxDecoration(
           color: const Color(0xFFFFFBF2),
           borderRadius: BorderRadius.circular(24),
@@ -464,31 +538,43 @@ class _MainShellState extends State<MainShell> {
             destinations: [
               const NavigationDestination(
                 icon: Icon(Icons.explore_rounded, color: Color(0xFF7F4F24)),
-                selectedIcon: Icon(Icons.explore_rounded, color: Color(0xFF2D6A4F)),
+                selectedIcon:
+                    Icon(Icons.explore_rounded, color: Color(0xFF2D6A4F)),
                 label: 'Ana Sayfa',
+              ),
+              const NavigationDestination(
+                icon: Icon(Icons.map_rounded, color: Color(0xFF7F4F24)),
+                selectedIcon:
+                    Icon(Icons.map_rounded, color: Color(0xFF0284C7)),
+                label: 'Harita',
               ),
               NavigationDestination(
                 icon: Badge(
                   isLabelVisible: _mistakes.isNotEmpty,
                   label: Text('${_mistakes.length}'),
-                  child: const Icon(Icons.menu_book_rounded, color: Color(0xFF7F4F24)),
+                  child: const Icon(Icons.menu_book_rounded,
+                      color: Color(0xFF7F4F24)),
                 ),
                 selectedIcon: Badge(
                   isLabelVisible: _mistakes.isNotEmpty,
                   label: Text('${_mistakes.length}'),
-                  child: const Icon(Icons.menu_book_rounded, color: Color(0xFF2D6A4F)),
+                  child: const Icon(Icons.menu_book_rounded,
+                      color: Color(0xFF2D6A4F)),
                 ),
-                label: 'Hata Defteri',
+                label: 'Hatalar',
               ),
               const NavigationDestination(
-                icon: Icon(Icons.emoji_events_rounded, color: Color(0xFF7F4F24)),
-                selectedIcon: Icon(Icons.emoji_events_rounded, color: Color(0xFFD97706)),
+                icon:
+                    Icon(Icons.emoji_events_rounded, color: Color(0xFF7F4F24)),
+                selectedIcon:
+                    Icon(Icons.emoji_events_rounded, color: Color(0xFFD97706)),
                 label: 'Rozetler',
               ),
               const NavigationDestination(
                 icon: Icon(Icons.insights_rounded, color: Color(0xFF7F4F24)),
-                selectedIcon: Icon(Icons.insights_rounded, color: Color(0xFF2D6A4F)),
-                label: 'Veli Paneli',
+                selectedIcon:
+                    Icon(Icons.insights_rounded, color: Color(0xFF2D6A4F)),
+                label: 'Veli',
               ),
             ],
           ),
@@ -530,14 +616,16 @@ class _MainShellState extends State<MainShell> {
           ),
           child: Column(
             children: [
-              // Üst rozet satırı: Yıldız, Seri, Seviye, Ses
               Row(
                 children: [
-                  _topPill('⭐ $_stars', const Color(0xFFFEF3C7), const Color(0xFFB45309)),
+                  _topPill('⭐ $_stars', const Color(0xFFFEF3C7),
+                      const Color(0xFFB45309)),
                   const SizedBox(width: 6),
-                  _topPill('🔥 $streak Gün', const Color(0xFFFFEDD5), const Color(0xFFC2410C)),
+                  _topPill('🔥 $streak Gün', const Color(0xFFFFEDD5),
+                      const Color(0xFFC2410C)),
                   const Spacer(),
-                  _topPill('🏆 Sv. $explorerLevel', const Color(0xFFDCFCE7), const Color(0xFF15803D)),
+                  _topPill('🏆 Sv. $explorerLevel', const Color(0xFFDCFCE7),
+                      const Color(0xFF15803D)),
                   const SizedBox(width: 4),
                   InkWell(
                     onTap: () {
@@ -617,7 +705,8 @@ class _MainShellState extends State<MainShell> {
                             value: levelProgress,
                             minHeight: 9,
                             backgroundColor: const Color(0xFF1B4332),
-                            valueColor: const AlwaysStoppedAnimation(Color(0xFFFACC15)),
+                            valueColor:
+                                const AlwaysStoppedAnimation(Color(0xFFFACC15)),
                           ),
                         ),
                       ],
@@ -653,11 +742,13 @@ class _MainShellState extends State<MainShell> {
                     duration: const Duration(milliseconds: 180),
                     padding: const EdgeInsets.symmetric(vertical: 9),
                     decoration: BoxDecoration(
-                      color: active ? const Color(0xFFF59E0B) : Colors.transparent,
+                      color:
+                          active ? const Color(0xFFF59E0B) : Colors.transparent,
                       borderRadius: BorderRadius.circular(13),
                       border: active
                           ? const Border(
-                              bottom: BorderSide(color: Color(0xFFB45309), width: 3),
+                              bottom: BorderSide(
+                                  color: Color(0xFFB45309), width: 3),
                             )
                           : null,
                     ),
@@ -665,7 +756,9 @@ class _MainShellState extends State<MainShell> {
                     child: Text(
                       '$g. Sınıf',
                       style: TextStyle(
-                        color: active ? const Color(0xFF451A03) : const Color(0xFFEDE0D4),
+                        color: active
+                            ? const Color(0xFF451A03)
+                            : const Color(0xFFEDE0D4),
                         fontWeight: FontWeight.w900,
                         fontSize: 13,
                       ),
@@ -695,16 +788,20 @@ class _MainShellState extends State<MainShell> {
           ),
           child: Row(
             children: [
-              Container(
-                width: 54,
-                height: 54,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFDE68A),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFF59E0B), width: 2),
+              GestureDetector(
+                onTap: () => setState(() => _tab = 1),
+                child: Container(
+                  width: 54,
+                  height: 54,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFDE68A),
+                    borderRadius: BorderRadius.circular(16),
+                    border:
+                        Border.all(color: const Color(0xFFF59E0B), width: 2),
+                  ),
+                  alignment: Alignment.center,
+                  child: const Text('🗺️', style: TextStyle(fontSize: 28)),
                 ),
-                alignment: Alignment.center,
-                child: const Text('⚡', style: TextStyle(fontSize: 28)),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -738,7 +835,8 @@ class _MainShellState extends State<MainShell> {
                   count: 9,
                 ),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   decoration: BoxDecoration(
                     color: const Color(0xFFEF4444),
                     borderRadius: BorderRadius.circular(14),
@@ -1521,6 +1619,8 @@ class _MainShellState extends State<MainShell> {
               _selectedFrame = 'fr_none';
               _unlockedAvatars = {'mascot'};
               _unlockedGears = {'hat_none', 'gl_none', 'fr_none'};
+              _claimedMapRewards.clear();
+              _lastDailyChestDate = '';
               _solvedMap.clear();
               _catCorrect.clear();
               _catTotal.clear();
