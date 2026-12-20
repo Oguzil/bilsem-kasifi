@@ -639,6 +639,7 @@ class _MainShellState extends State<MainShell> {
       MaterialPageRoute(
         builder: (_) => AvatarShopScreen(
           stars: _stars,
+          playerGender: _playerGender,
           selectedAvatar: _selectedAvatar,
           selectedHat: _selectedHat,
           selectedGlasses: _selectedGlasses,
