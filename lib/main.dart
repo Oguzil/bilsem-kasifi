@@ -908,12 +908,12 @@ class _MainShellState extends State<MainShell> {
         ),
         const SizedBox(height: 18),
 
-        // 5) 9 BİLSEM MACERASI
+        // 5) 15 BİLSEM MACERASI
         const Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(
-              '✨ 9 BİLSEM MACERASI ✨',
+              '✨ 15 BİLSEM MACERASI ✨',
               style: TextStyle(
                 color: Color(0xFF582F0E),
                 fontSize: 16,
@@ -1668,6 +1668,18 @@ class _MainShellState extends State<MainShell> {
                 TextStyle(fontWeight: FontWeight.w900, color: cat.accentColor));
       case QuestionCategory.cubeCounting:
         return Icon(Icons.view_in_ar_rounded, color: cat.accentColor);
+      case QuestionCategory.topView:
+        return Icon(Icons.grid_on_rounded, color: cat.accentColor);
+      case QuestionCategory.balanceScale:
+        return Icon(Icons.balance_rounded, color: cat.accentColor);
+      case QuestionCategory.analogy:
+        return Icon(Icons.compare_arrows_rounded, color: cat.accentColor);
+      case QuestionCategory.rotation:
+        return Icon(Icons.rotate_right_rounded, color: cat.accentColor);
+      case QuestionCategory.shadow:
+        return Icon(Icons.contrast_rounded, color: cat.accentColor);
+      case QuestionCategory.domino:
+        return Icon(Icons.casino_rounded, color: cat.accentColor);
       case QuestionCategory.memory:
         return Icon(Icons.visibility_rounded, color: cat.accentColor);
       case QuestionCategory.cipher:
