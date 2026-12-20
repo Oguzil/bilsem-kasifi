@@ -63,6 +63,7 @@ class _MainShellState extends State<MainShell> {
 
   int _cycleSolved = 0;
   int _cycleWindowStartMs = 0;
+  String _activeTestTitle = 'Genel Çalışma';
 
   String _selectedAvatar = 'mascot';
   String _selectedHat = 'hat_none';
@@ -74,6 +75,7 @@ class _MainShellState extends State<MainShell> {
   final Map<String, Set<int>> _solvedMap = {};
   final Map<String, int> _catCorrect = {};
   final Map<String, int> _catTotal = {};
+  final Map<String, Map<String, dynamic>> _dailyLogs = {};
   List<MistakeRecord> _mistakes = [];
 
   @override
@@ -83,6 +85,25 @@ class _MainShellState extends State<MainShell> {
   }
 
   String _key(int grade, QuestionCategory cat) => '${grade}_${cat.index}';
+
+  String _todayKey() {
+    final now = DateTime.now();
+    final m = now.month.toString().padLeft(2, '0');
+    final d = now.day.toString().padLeft(2, '0');
+    return '${now.year}-$m-$d';
+  }
+
+  String _formatDateLabel(String dateKey) {
+    final today = _todayKey();
+    if (dateKey == today) return 'Bugün';
+    final yesterdayDt = DateTime.now().subtract(const Duration(days: 1));
+    final yKey =
+        '${yesterdayDt.year}-${yesterdayDt.month.toString().padLeft(2, '0')}-${yesterdayDt.day.toString().padLeft(2, '0')}';
+    if (dateKey == yKey) return 'Dün';
+    final parts = dateKey.split('-');
+    if (parts.length == 3) return '${parts[2]}.${parts[1]}.${parts[0]}';
+    return dateKey;
+  }
 
   Future<void> _syncGameCycle(SharedPreferences p) async {
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -138,6 +159,14 @@ class _MainShellState extends State<MainShell> {
             .forEach((k, v) => _catTotal[k] = v as int);
       }
 
+      final dStr = p.getString('dailyLogs');
+      if (dStr != null) {
+        final raw = jsonDecode(dStr) as Map<String, dynamic>;
+        raw.forEach((k, v) {
+          _dailyLogs[k] = Map<String, dynamic>.from(v as Map);
+        });
+      }
+
       final mStr = p.getString('mistakes');
       if (mStr != null) {
         _mistakes = (jsonDecode(mStr) as List)
@@ -168,6 +197,7 @@ class _MainShellState extends State<MainShell> {
     await p.setString('solvedMap', jsonEncode(sEnc));
     await p.setString('catCorrect', jsonEncode(_catCorrect));
     await p.setString('catTotal', jsonEncode(_catTotal));
+    await p.setString('dailyLogs', jsonEncode(_dailyLogs));
     await p.setString(
       'mistakes',
       jsonEncode(_mistakes.map((e) => e.toJson()).toList()),
@@ -198,6 +228,7 @@ class _MainShellState extends State<MainShell> {
   }) {
     final k = _key(q.grade, q.category);
     final now = DateTime.now().millisecondsSinceEpoch;
+    final dayKey = _todayKey();
     bool cycleReset = false;
 
     setState(() {
@@ -205,6 +236,27 @@ class _MainShellState extends State<MainShell> {
       _totalSeconds += elapsedSec;
       _catTotal[k] = (_catTotal[k] ?? 0) + 1;
       _solvedMap.putIfAbsent(k, () => <int>{}).add(q.id);
+
+      // Günlük Rapor kaydı
+      final dayData = _dailyLogs.putIfAbsent(
+        dayKey,
+        () => <String, dynamic>{
+          'total': 0,
+          'correct': 0,
+          'seconds': 0,
+          'tests': <String, dynamic>{},
+        },
+      );
+      dayData['total'] = (dayData['total'] as int? ?? 0) + 1;
+      if (isCorrect) {
+        dayData['correct'] = (dayData['correct'] as int? ?? 0) + 1;
+      }
+      dayData['seconds'] = (dayData['seconds'] as int? ?? 0) + elapsedSec;
+      final testsMap = Map<String, dynamic>.from(
+        (dayData['tests'] as Map?) ?? <String, dynamic>{},
+      );
+      testsMap[_activeTestTitle] = (testsMap[_activeTestTitle] as int? ?? 0) + 1;
+      dayData['tests'] = testsMap;
 
       if (countForGameUnlock) {
         if (_cycleWindowStartMs == 0 || (now - _cycleWindowStartMs) >= _gameCooldownMs) {
@@ -294,6 +346,7 @@ class _MainShellState extends State<MainShell> {
   }
 
   Future<void> _openMiningGame() async {
+    _activeTestTitle = '⛏️ 3D Blok Madeni';
     await Navigator.push(
       context,
       MaterialPageRoute(
@@ -317,19 +370,23 @@ class _MainShellState extends State<MainShell> {
     int count = 10,
     bool isExamMode = false,
   }) {
+    _activeTestTitle = title;
     final questions = <BilsemQuestion>[];
-    final used = <String>{};
+    final usedByCat = <int, Set<int>>{};
 
     for (int i = 0; i < count; i++) {
       final cat = category ??
           QuestionCategory.values[i % QuestionCategory.values.length];
       final k = _key(_grade, cat);
-      final solved = Set<int>.from(_solvedMap[k] ?? <int>{});
-      int qId = QuestionEngine.pickNextUnsolvedId(solved);
-      while (used.contains('${cat.index}_$qId')) {
-        qId = (qId + 1) % QuestionEngine.poolSizePerGroup;
-      }
-      used.add('${cat.index}_$qId');
+      final solved = _solvedMap[k] ?? const <int>{};
+      final excluded = usedByCat.putIfAbsent(cat.index, () => <int>{});
+      final qId = QuestionEngine.pickUnsolvedForSlot(
+        solvedIds: solved,
+        slotIndex: i,
+        totalCount: count,
+        excludeIds: excluded,
+      );
+      excluded.add(qId);
       questions.add(
         QuestionEngine.generate(grade: _grade, category: cat, questionId: qId),
       );
@@ -633,6 +690,7 @@ class _MainShellState extends State<MainShell> {
                     const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
             FilledButton.tonal(
               onPressed: () {
+                _activeTestTitle = 'Hata Defteri Tekrarı';
                 final qs = _mistakes.take(10).map((m) {
                   return QuestionEngine.generate(
                     grade: m.grade,
@@ -673,7 +731,7 @@ class _MainShellState extends State<MainShell> {
                 backgroundColor: cat.bgColor,
                 child: _catIcon(cat),
               ),
-              title: Text('${cat.title} •${m.grade}. Sınıf',
+              title: Text('${cat.title} • ${m.grade}. Sınıf',
                   style: const TextStyle(fontWeight: FontWeight.w800)),
               subtitle: Text(QuestionEngine.levelTag(q.level)),
               trailing: TextButton(
@@ -783,6 +841,18 @@ class _MainShellState extends State<MainShell> {
         ? 0
         : ((_totalCorrect / _totalAnswered) * 100).round();
 
+    final todayKey = _todayKey();
+    final todayLog = _dailyLogs[todayKey];
+    final todayTotal = todayLog?['total'] as int? ?? 0;
+    final todayCorrect = todayLog?['correct'] as int? ?? 0;
+    final todayAcc =
+        todayTotal == 0 ? 0 : ((todayCorrect / todayTotal) * 100).round();
+    final todayTests = Map<String, dynamic>.from(
+      (todayLog?['tests'] as Map?) ?? <String, dynamic>{},
+    );
+
+    final sortedDays = _dailyLogs.keys.toList()..sort((a, b) => b.compareTo(a));
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -797,6 +867,175 @@ class _MainShellState extends State<MainShell> {
             const SizedBox(width: 10),
             Expanded(child: _statCard('Toplam Soru', '$_totalAnswered')),
           ],
+        ),
+        const SizedBox(height: 14),
+        // BUGÜNÜN RAPORU
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: const Color(0xFF2EC4B6).withAlpha(80), width: 1.5),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('📅 Bugünün Raporu',
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE0F2FE),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '$todayTotal Soru • %$todayAcc',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFF0369A1),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              if (todayTotal == 0)
+                const Text(
+                  'Bugün henüz soru çözülmedi.',
+                  style: TextStyle(fontSize: 13, color: Colors.black54),
+                )
+              else ...[
+                Text(
+                  '✅ $todayCorrect Doğru   •   ❌ ${todayTotal - todayCorrect} Yanlış',
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 10),
+                ...todayTests.entries.map((e) => Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '• ${e.key}',
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          Text(
+                            '${e.value} soru',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w900,
+                              color: Color(0xFF2EC4B6),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        // GÜN GÜN KARŞILAŞTIRMALI İLERLEME
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('📈 Gün Gün Karşılaştırma',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 10),
+              if (sortedDays.isEmpty)
+                const Text(
+                  'Günlük kayıtlar soru çözüldükçe burada karşılaştırmalı olarak görünecek.',
+                  style: TextStyle(fontSize: 13, color: Colors.black54),
+                )
+              else
+                ...List.generate(
+                  sortedDays.length > 10 ? 10 : sortedDays.length,
+                  (idx) {
+                    final dKey = sortedDays[idx];
+                    final dLog = _dailyLogs[dKey]!;
+                    final dTot = dLog['total'] as int? ?? 0;
+                    final dCor = dLog['correct'] as int? ?? 0;
+                    final dAcc = dTot == 0 ? 0 : ((dCor / dTot) * 100).round();
+
+                    String diffText = '';
+                    Color diffColor = Colors.black45;
+                    if (idx + 1 < sortedDays.length) {
+                      final prevLog = _dailyLogs[sortedDays[idx + 1]]!;
+                      final pTot = prevLog['total'] as int? ?? 0;
+                      final pCor = prevLog['correct'] as int? ?? 0;
+                      final pAcc = pTot == 0 ? 0 : ((pCor / pTot) * 100).round();
+                      final diff = dAcc - pAcc;
+                      if (diff > 0) {
+                        diffText = '▲ +%$diff';
+                        diffColor = const Color(0xFF16A34A);
+                      } else if (diff < 0) {
+                        diffText = '▼ %$diff';
+                        diffColor = const Color(0xFFEF4444);
+                      } else {
+                        diffText = '● Aynı';
+                      }
+                    }
+
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Column(
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                _formatDateLabel(dKey),
+                                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                              ),
+                              Row(
+                                children: [
+                                  Text(
+                                    '$dTot soru • %$dAcc',
+                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                                  ),
+                                  if (diffText.isNotEmpty) ...[
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      diffText,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w900,
+                                        color: diffColor,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          LinearProgressIndicator(
+                            value: (dAcc / 100).clamp(0.05, 1.0),
+                            minHeight: 7,
+                            borderRadius: BorderRadius.circular(6),
+                            backgroundColor: Colors.grey.shade200,
+                            valueColor: const AlwaysStoppedAnimation(Color(0xFF20A4F3)),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+            ],
+          ),
         ),
         const SizedBox(height: 14),
         Container(
@@ -871,6 +1110,7 @@ class _MainShellState extends State<MainShell> {
               _solvedMap.clear();
               _catCorrect.clear();
               _catTotal.clear();
+              _dailyLogs.clear();
               _mistakes.clear();
             });
           },
