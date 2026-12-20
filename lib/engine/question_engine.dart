@@ -22,9 +22,51 @@ class QuestionEngine {
     return Random().nextInt(poolSizePerGroup);
   }
 
+  /// Testteki soru sırasına göre kolaydan zora (%40 Kolay, %40 Orta, %20 Zor)
+  /// daha önce çözülmemiş bir soru ID'si seçer.
+  static int pickUnsolvedForSlot({
+    required Set<int> solvedIds,
+    required int slotIndex,
+    required int totalCount,
+    Set<int>? excludeIds,
+  }) {
+    final easyCount = (totalCount * 0.40).round();
+    final medCount = (totalCount * 0.40).round();
+
+    int start, end;
+    if (slotIndex < easyCount) {
+      start = 0;
+      end = 400; // %40 Kolay (Seviye 1-2)
+    } else if (slotIndex < easyCount + medCount) {
+      start = 400;
+      end = 800; // %40 Orta (Seviye 3)
+    } else {
+      start = 800;
+      end = poolSizePerGroup; // %20 Zor (Seviye 4-5)
+    }
+
+    for (int i = start; i < end; i++) {
+      if (!solvedIds.contains(i) && !(excludeIds?.contains(i) ?? false)) {
+        return i;
+      }
+    }
+
+    // Seçilen bant tamamen bittiyse havuzdaki diğer çözülmemiş sorulardan al
+    for (int i = 0; i < poolSizePerGroup; i++) {
+      if (!solvedIds.contains(i) && !(excludeIds?.contains(i) ?? false)) {
+        return i;
+      }
+    }
+
+    return Random().nextInt(poolSizePerGroup);
+  }
+
   static int _calcLevel(int grade, int qId) {
-    int base = qId < 10 ? 1 : (qId < 25 ? 2 : (qId < 50 ? 3 : (qId < 100 ? 4 : 5)));
-    return (base + (grade - 1)).clamp(1, 5);
+    if (qId < 200) return 1;
+    if (qId < 400) return 2;
+    if (qId < 800) return 3;
+    if (qId < 900) return 4;
+    return 5;
   }
 
   static String levelTag(int level) {
@@ -32,13 +74,13 @@ class QuestionEngine {
       case 1:
         return '⭐ Seviye 1 (Isınma)';
       case 2:
-        return '⚡ Seviye 2 (Orta)';
+        return '⚡ Seviye 2 (Kolay-Orta)';
       case 3:
-        return '🔥 Seviye 3 (Zor)';
+        return '🔥 Seviye 3 (Orta)';
       case 4:
-        return '💎 Seviye 4 (BİLSEM Pro)';
+        return '💎 Seviye 4 (Zor)';
       default:
-        return '👑 Seviye 5 (Efsane)';
+        return '👑 Seviye 5 (BİLSEM Pro)';
     }
   }
 
@@ -105,7 +147,7 @@ class QuestionEngine {
       options: opts.$1,
       correctIndex: opts.$2,
       hint: 'Şekil, renk ve dönme yönünü ayrı ayrı takip et.',
-      explanation: 'Şekil her $sPer, renk her$cPer adımda bir tekrar ediyor.',
+      explanation: 'Şekil her $sPer, renk her $cPer adımda bir tekrar ediyor.',
       solutionSteps: [
         '1. Adım: Şekiller her $sPer adımda bir başa dönüyor; 6. sıradaki şekil 1 + (5 % $sPer). şekille aynı.',
         '2. Adım: Renkler her $cPer adımda bir tekrar ediyor.',
@@ -167,6 +209,7 @@ class QuestionEngine {
       ],
     );
   }
+
   // 3) FARKLI OLAN
   static BilsemQuestion _buildOddOneOut(int grade, int qId, int level, Random rng) {
     final dirs = [ShapeType.arrow, ShapeType.triangle, ShapeType.star, ShapeType.diamond];
@@ -356,6 +399,7 @@ class QuestionEngine {
       ],
     );
   }
+
   // 6) GÖRSEL HAFIZA
   static BilsemQuestion _buildMemory(int grade, int qId, int level, Random rng) {
     final shapes = List<ShapeType>.from(ShapeType.values)..shuffle(rng);
@@ -404,7 +448,6 @@ class QuestionEngine {
     final len = level <= 2 ? 3 : 4;
     final color = _palette[qId % _palette.length];
 
-    // 2 ipucu satırı + 1 soru satırı
     String codeOf(List<int> idxs) => idxs.map((i) => picked[i]).join(' ');
     String numOf(List<int> idxs) => idxs.map((i) => digits[i]).join('');
 
@@ -417,8 +460,11 @@ class QuestionEngine {
     while (wrong.length < 4) {
       final shuf = List<int>.from(qIdx)..shuffle(rng);
       final cand = numOf(shuf);
-      if (cand != ansText) wrong.add(cand);
-      else wrong.add(numOf(List.generate(len, (i) => rng.nextInt(len + 1))));
+      if (cand != ansText) {
+        wrong.add(cand);
+      } else {
+        wrong.add(numOf(List.generate(len, (i) => rng.nextInt(len + 1))));
+      }
     }
     final optList = wrong.toList()..shuffle(rng);
 
@@ -499,7 +545,6 @@ class QuestionEngine {
     final cols = List<Color>.from(_palette)..shuffle(rng);
     final cA = cols[0], cB = cols[1], cC = cols[2], cD = cols[3];
 
-    // 2x2 tablo: her köşe simetrik/desenli bir bütün oluşturur
     final tl = VisualItem(quadColors: [cA, cB, cC, cD]);
     final tr = VisualItem(quadColors: [cB, cA, cD, cC]);
     final bl = VisualItem(quadColors: [cC, cD, cA, cB]);
