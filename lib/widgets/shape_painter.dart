@@ -62,37 +62,51 @@ class VisualItemWidget extends StatelessWidget {
       return Container(
         width: size,
         height: size,
-        padding: const EdgeInsets.all(4),
+        padding: const EdgeInsets.fromLTRB(4, 2, 4, 4),
         decoration: BoxDecoration(
           color: const Color(0xFFF8FAFC),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: Colors.black26, width: 1.5),
         ),
         child: Column(
-          children: List.generate(g.length, (r) {
-            return Expanded(
-              child: Row(
-                children: List.generate(g[r].length, (c) {
-                  final filled = g[r][c];
+          children: [
+            Container(
+              height: 3,
+              margin: const EdgeInsets.only(bottom: 2, left: 6, right: 6),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0284C7),
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            Expanded(
+              child: Column(
+                children: List.generate(g.length, (r) {
                   return Expanded(
-                    child: Container(
-                      margin: const EdgeInsets.all(1.5),
-                      decoration: BoxDecoration(
-                        color: filled ? item.color : Colors.white,
-                        borderRadius: BorderRadius.circular(3),
-                        border: Border.all(
-                          color: filled
-                              ? Color.lerp(item.color, Colors.black, 0.25)!
-                              : Colors.black12,
-                          width: 1,
-                        ),
-                      ),
+                    child: Row(
+                      children: List.generate(g[r].length, (c) {
+                        final filled = g[r][c];
+                        return Expanded(
+                          child: Container(
+                            margin: const EdgeInsets.all(1.5),
+                            decoration: BoxDecoration(
+                              color: filled ? item.color : Colors.white,
+                              borderRadius: BorderRadius.circular(3),
+                              border: Border.all(
+                                color: filled
+                                    ? Color.lerp(item.color, Colors.black, 0.25)!
+                                    : Colors.black12,
+                                width: 1,
+                              ),
+                            ),
+                          ),
+                        );
+                      }),
                     ),
                   );
                 }),
               ),
-            );
-          }),
+            ),
+          ],
         ),
       );
     }
@@ -485,9 +499,9 @@ class _IsometricCubePainter extends CustomPainter {
     final leftPaint = Paint()..color = baseColor;
     final rightPaint = Paint()..color = Color.lerp(baseColor, Colors.black, 0.22)!;
     final borderPaint = Paint()
-      ..color = Colors.white.withAlpha(185)
+      ..color = Colors.white.withAlpha(210)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2;
+      ..strokeWidth = 1.3;
 
     for (int r = 0; r < rows; r++) {
       for (int c = 0; c < cols; c++) {
