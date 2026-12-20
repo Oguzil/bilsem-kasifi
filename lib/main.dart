@@ -47,6 +47,12 @@ class MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<MainShell> {
+  static const int _gameCooldownMs = 3 * 60 * 60 * 1000; // 3 saat
+  static const int _gameRequiredQuestions = 40;
+  static const String _kWinStart = 'mine3d_window_start_ms';
+  static const String _kRemSec = 'mine3d_remaining_sec';
+  static const String _kCycleSolved = 'mine3d_cycle_solved';
+
   int _tab = 0;
   int _grade = 1;
   int _stars = 0;
@@ -54,6 +60,9 @@ class _MainShellState extends State<MainShell> {
   int _totalAnswered = 0;
   int _totalSeconds = 0;
   bool _soundEnabled = true;
+
+  int _cycleSolved = 0;
+  int _cycleWindowStartMs = 0;
 
   String _selectedAvatar = 'mascot';
   String _selectedHat = 'hat_none';
@@ -75,8 +84,26 @@ class _MainShellState extends State<MainShell> {
 
   String _key(int grade, QuestionCategory cat) => '${grade}_${cat.index}';
 
+  Future<void> _syncGameCycle(SharedPreferences p) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    int start = p.getInt(_kWinStart) ?? 0;
+    int solved = p.getInt(_kCycleSolved) ?? 0;
+
+    if (start == 0 || (now - start) >= _gameCooldownMs) {
+      start = now;
+      solved = 0;
+      await p.setInt(_kWinStart, start);
+      await p.setInt(_kCycleSolved, 0);
+      await p.setInt(_kRemSec, 10 * 60);
+    }
+
+    _cycleWindowStartMs = start;
+    _cycleSolved = solved;
+  }
+
   Future<void> _loadData() async {
     final p = await SharedPreferences.getInstance();
+    await _syncGameCycle(p);
     setState(() {
       _grade = p.getInt('grade') ?? 1;
       _stars = p.getInt('stars') ?? 0;
@@ -134,6 +161,8 @@ class _MainShellState extends State<MainShell> {
     await p.setString('selectedFrame', _selectedFrame);
     await p.setStringList('unlockedAvatars', _unlockedAvatars.toList());
     await p.setStringList('unlockedGears', _unlockedGears.toList());
+    await p.setInt(_kWinStart, _cycleWindowStartMs);
+    await p.setInt(_kCycleSolved, _cycleSolved);
 
     final sEnc = _solvedMap.map((k, v) => MapEntry(k, v.toList()));
     await p.setString('solvedMap', jsonEncode(sEnc));
@@ -164,14 +193,27 @@ class _MainShellState extends State<MainShell> {
     BilsemQuestion q,
     bool isCorrect,
     int chosenIndex,
-    int elapsedSec,
-  ) {
+    int elapsedSec, {
+    bool countForGameUnlock = true,
+  }) {
     final k = _key(q.grade, q.category);
+    final now = DateTime.now().millisecondsSinceEpoch;
+    bool cycleReset = false;
+
     setState(() {
       _totalAnswered++;
       _totalSeconds += elapsedSec;
       _catTotal[k] = (_catTotal[k] ?? 0) + 1;
       _solvedMap.putIfAbsent(k, () => <int>{}).add(q.id);
+
+      if (countForGameUnlock) {
+        if (_cycleWindowStartMs == 0 || (now - _cycleWindowStartMs) >= _gameCooldownMs) {
+          _cycleWindowStartMs = now;
+          _cycleSolved = 0;
+          cycleReset = true;
+        }
+        _cycleSolved++;
+      }
 
       if (isCorrect) {
         _totalCorrect++;
@@ -197,7 +239,11 @@ class _MainShellState extends State<MainShell> {
         );
       }
     });
+
     _saveData();
+    if (cycleReset) {
+      SharedPreferences.getInstance().then((p) => p.setInt(_kRemSec, 10 * 60));
+    }
   }
 
   void _openShop() {
@@ -247,18 +293,22 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  void _openMiningGame() {
-    Navigator.push(
+  Future<void> _openMiningGame() async {
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => MiningGameScreen(
           grade: _grade,
           soundEnabled: _soundEnabled,
-          onAnswered: _onAnswered,
+          onAnswered: (q, ok, chosen, sec) =>
+              _onAnswered(q, ok, chosen, sec, countForGameUnlock: false),
           onEarnStars: _earnBonusStars,
         ),
       ),
     );
+    final p = await SharedPreferences.getInstance();
+    await _syncGameCycle(p);
+    if (mounted) setState(() {});
   }
 
   void _startQuiz({
@@ -341,6 +391,8 @@ class _MainShellState extends State<MainShell> {
 
   Widget _buildHome() {
     final isWide = MediaQuery.of(context).size.width > 600;
+    final gameUnlocked = _cycleSolved >= _gameRequiredQuestions;
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -440,8 +492,10 @@ class _MainShellState extends State<MainShell> {
           children: [
             Expanded(
               child: _modeBtn(
-                '⛏️ Blok Madeni',
-                const Color(0xFF0EA5E9),
+                gameUnlocked
+                    ? '⛏️ Blok Madeni'
+                    : '🔒 Maden ($_cycleSolved/$_gameRequiredQuestions)',
+                gameUnlocked ? const Color(0xFF0EA5E9) : const Color(0xFF64748B),
                 _openMiningGame,
               ),
             ),
@@ -619,7 +673,7 @@ class _MainShellState extends State<MainShell> {
                 backgroundColor: cat.bgColor,
                 child: _catIcon(cat),
               ),
-              title: Text('${cat.title} • ${m.grade}. Sınıf',
+              title: Text('${cat.title} •${m.grade}. Sınıf',
                   style: const TextStyle(fontWeight: FontWeight.w800)),
               subtitle: Text(QuestionEngine.levelTag(q.level)),
               trailing: TextButton(
@@ -806,6 +860,8 @@ class _MainShellState extends State<MainShell> {
               _totalCorrect = 0;
               _totalAnswered = 0;
               _totalSeconds = 0;
+              _cycleSolved = 0;
+              _cycleWindowStartMs = 0;
               _selectedAvatar = 'mascot';
               _selectedHat = 'hat_none';
               _selectedGlasses = 'gl_none';
