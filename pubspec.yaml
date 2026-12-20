@@ -1,17 +1,15 @@
-name: bilsem_kasifi
-description: BİLSEM Kaşifi Uygulaması
+name: bilsem_incisi
+description: Bilsem İncisi eğitim uygulaması.
 publish_to: 'none'
 version: 1.0.0+1
 
 environment:
-  sdk: '>=3.0.0 <4.0.0'
+  sdk: '>=3.3.0 <4.0.0'
 
 dependencies:
   flutter:
     sdk: flutter
-  cupertino_icons: ^1.0.8
   shared_preferences: ^2.3.2
-  webview_flutter: ^4.10.0
 
 dev_dependencies:
   flutter_test:
@@ -22,9 +20,12 @@ flutter_launcher_icons:
   android: true
   ios: false
   image_path: "icon.png"
+  adaptive_icon_background: "#061B2B"
+  adaptive_icon_foreground: "assets/ui/pearl_icon.png"
 
 flutter:
   uses-material-design: true
   assets:
     - icon.png
+    - assets/ui/
     - assets/avatars/
