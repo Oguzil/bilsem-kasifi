@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'engine/question_engine.dart';
@@ -14,21 +15,21 @@ import 'screens/treasure_map_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const BilsemKasifiApp());
+  runApp(const BilsemIncisiApp());
 }
 
-class BilsemKasifiApp extends StatelessWidget {
-  const BilsemKasifiApp({super.key});
+class BilsemIncisiApp extends StatelessWidget {
+  const BilsemIncisiApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'BİLSEM Kaşifi',
+      title: 'Bilsem İncisi',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        colorSchemeSeed: const Color(0xFF2D6A4F),
-        scaffoldBackgroundColor: const Color(0xFFFBF6EC),
+        colorSchemeSeed: const Color(0xFF0A7E8C),
+        scaffoldBackgroundColor: const Color(0xFF061B2B),
       ),
       builder: (context, child) {
         final mq = MediaQuery.of(context);
@@ -56,9 +57,9 @@ class _MainShellState extends State<MainShell> {
   static const String _kRemSec = 'mine3d_remaining_sec';
   static const String _kCycleSolved = 'mine3d_cycle_solved';
 
-  static const String _bannerAsset = 'assets/ui/home_banner.png';
-  static const String _dailyKarmaAsset = 'assets/ui/daily_karma_bg.png';
-  static const String _islandMapAsset = 'assets/ui/island_map_bg.png';
+  static const String _bannerAsset = 'assets/ui/ocean_banner.png';
+  static const String _pearlKarmaAsset = 'assets/ui/pearl_karma_bg.png';
+  static const String _reefMapAsset = 'assets/ui/reef_map_bg.png';
 
   int _tab = 0;
   int _grade = 1;
@@ -70,7 +71,7 @@ class _MainShellState extends State<MainShell> {
 
   int _cycleSolved = 0;
   int _cycleWindowStartMs = 0;
-  String _activeTestTitle = 'Genel Çalışma';
+  String _activeTestTitle = 'Derinlik Çalışması';
 
   String _selectedAvatar = 'mascot';
   String _selectedHat = 'hat_none';
@@ -106,32 +107,32 @@ class _MainShellState extends State<MainShell> {
   (String, String, QuestionCategory) _todayDiscoverCard() {
     const cards = [
       (
-        'Satır-Sütun Eleme',
+        'Mercan Satır-Sütun Eleme',
         'Matris sorularında önce satırda eksik şekli, sonra sütunda eksik rengi bulursan süreden kazanırsın.',
         QuestionCategory.matrix,
       ),
       (
-        'Taban Haritası',
+        'Batık Küp Haritası',
         'Küp saymada kulelerin yüksekliğini karıştırmamak için her sütunu zihninde tabana indir.',
         QuestionCategory.cubeCounting,
       ),
       (
-        'Ayna Ucu Kuralı',
+        'Su Yüzeyi Yansıması',
         'Simetride aynaya en yakın uç yansımada da en yakın kalır; yukarı-aşağı yönü değişmez.',
         QuestionCategory.symmetry,
       ),
       (
-        'Yerine Koyma',
+        'İnci Terazisi Kuralı',
         'Terazi sorularında ilk eşitliği ikinci terazideki sembolün yerine yazarak tek bilinmeyene in.',
         QuestionCategory.balanceScale,
       ),
       (
-        'İki Ayrı Şerit',
+        'İki Akıntı Şeridi',
         'Domino dizilerinde üst ve alt noktaları tek bir taş gibi değil, iki ayrı örüntü gibi oku.',
         QuestionCategory.domino,
       ),
       (
-        'Fark Miktarı',
+        'Dalga Farkı',
         'Sayı dizilerinde artış sabit değilse farkların dizisine (+1, +2, +3...) bak.',
         QuestionCategory.numberSeries,
       ),
@@ -309,7 +310,7 @@ class _MainShellState extends State<MainShell> {
           QuestionCategory.oddOneOut,
           QuestionCategory.shadow,
         ],
-        const Color(0xFF7B61FF),
+        const Color(0xFF38BDF8),
       ),
       (
         'Akıl Yürütme & İlişki',
@@ -320,7 +321,7 @@ class _MainShellState extends State<MainShell> {
           QuestionCategory.balanceScale,
           QuestionCategory.domino,
         ],
-        const Color(0xFF2D8CFF),
+        const Color(0xFF2DD4BF),
       ),
       (
         'Uzamsal & Döndürme',
@@ -332,19 +333,19 @@ class _MainShellState extends State<MainShell> {
           QuestionCategory.symmetry,
           QuestionCategory.wholePart,
         ],
-        const Color(0xFF0D9488),
+        const Color(0xFF60A5FA),
       ),
       (
         'Bellek & Dikkat',
         'Görsel sıra ve konum hatırlama',
         const [QuestionCategory.memory],
-        const Color(0xFF00B4D8),
+        const Color(0xFFF59E0B),
       ),
       (
         'Sayısal & Kodlama',
         'Sayı dizileri ve sembol şifreleme',
         const [QuestionCategory.numberSeries, QuestionCategory.cipher],
-        const Color(0xFF2ECC71),
+        const Color(0xFF34D399),
       ),
     ];
   }
@@ -376,7 +377,7 @@ class _MainShellState extends State<MainShell> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          '🎉 Ada hazinesi açıldı! +$amount ⭐ kazandın!',
+          '🦪 Resif hazinesi açıldı! +$amount İnci kazandın!',
           style: const TextStyle(fontWeight: FontWeight.w900),
         ),
       ),
@@ -394,7 +395,7 @@ class _MainShellState extends State<MainShell> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text(
-          '🎁 Günlük Hazine Sandığı açıldı! +50 ⭐ kazandın!',
+          '🦪 Günlük İstiridye Sandığı açıldı! +50 İnci kazandın!',
           style: TextStyle(fontWeight: FontWeight.w900),
         ),
       ),
@@ -412,7 +413,7 @@ class _MainShellState extends State<MainShell> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text(
-          '🧭 Günlük Keşfet bonusu alındı! +25 ⭐ kazandın!',
+          '🫧 Günlük Keşfet incisi toplandı! +25 İnci kazandın!',
           style: TextStyle(fontWeight: FontWeight.w900),
         ),
       ),
@@ -546,7 +547,7 @@ class _MainShellState extends State<MainShell> {
   }
 
   Future<void> _openMiningGame() async {
-    _activeTestTitle = '⛏️ 3D Blok Madeni';
+    _activeTestTitle = '⛏️ Derinlik Madeni';
     await Navigator.push(
       context,
       MaterialPageRoute(
@@ -610,13 +611,32 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  Widget _uiBgImage(String assetPath) {
+  Widget _oceanBackdrop({
+    required String assetPath,
+    required List<Color> gradientColors,
+    int seed = 7,
+  }) {
     return Positioned.fill(
       child: IgnorePointer(
-        child: Image.asset(
-          assetPath,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.asset(
+              assetPath,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+            ),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: gradientColors,
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+              ),
+            ),
+            CustomPaint(painter: _OceanBubblesPainter(seed: seed)),
+          ],
         ),
       ),
     );
@@ -632,16 +652,31 @@ class _MainShellState extends State<MainShell> {
 
     return Stack(
       children: [
-        _uiBgImage(_islandMapAsset),
+        _oceanBackdrop(
+          assetPath: _reefMapAsset,
+          gradientColors: [
+            const Color(0xFF061B2B).withAlpha(220),
+            const Color(0xFF0D4F66).withAlpha(205),
+            const Color(0xFF0A2E42).withAlpha(235),
+          ],
+          seed: 19,
+        ),
         Column(
           children: [
             Container(
               margin: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(13),
               decoration: BoxDecoration(
-                color: const Color(0xFFFFF4DC).withAlpha(242),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: const Color(0xFFD4A373), width: 2),
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF103E56), Color(0xFF155E75)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: const Color(0xFF67E8F9).withAlpha(140),
+                  width: 1.6,
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -650,50 +685,59 @@ class _MainShellState extends State<MainShell> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Text(
-                        '🧭 Günlük Keşfet Kartı',
+                        '🫧 Günlük İnci Keşfi',
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w900,
-                          color: Color(0xFF582F0E),
+                          color: Color(0xFFE0F7FA),
                         ),
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFEF3C7),
+                          color: const Color(0xFFFDE68A).withAlpha(36),
                           borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                              color: const Color(0xFFFDE68A).withAlpha(120)),
                         ),
                         child: Text(
                           discover.$3.title,
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w900,
-                            color: Color(0xFFB45309),
+                            color: Color(0xFFFEF08A),
                           ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 5),
                   Text(
                     '${discover.$1}: ${discover.$2}',
                     style: const TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF334155),
-                      height: 1.3,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFFCCFBF1),
+                      height: 1.32,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 9),
                   Row(
                     children: [
                       Expanded(
                         child: FilledButton.tonal(
+                          style: FilledButton.styleFrom(
+                            backgroundColor:
+                                const Color(0xFFF5F3FF).withAlpha(235),
+                            foregroundColor: const Color(0xFF0F172A),
+                          ),
                           onPressed:
                               discoverClaimed ? null : _claimDiscoverBonus,
                           child: Text(
-                            discoverClaimed ? 'Bonus Alındı ✓' : '+25 ⭐ Al',
+                            discoverClaimed
+                                ? 'İnci Alındı ✓'
+                                : '🫧 +25 İnci Al',
                             style: const TextStyle(
                                 fontSize: 12, fontWeight: FontWeight.w900),
                           ),
@@ -703,7 +747,8 @@ class _MainShellState extends State<MainShell> {
                       Expanded(
                         child: FilledButton(
                           style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFF2D6A4F),
+                            backgroundColor: const Color(0xFF0EA5E9),
+                            foregroundColor: Colors.white,
                           ),
                           onPressed: () => _startQuiz(
                             title: 'Keşfet: ${discover.$3.title}',
@@ -711,7 +756,7 @@ class _MainShellState extends State<MainShell> {
                             count: 5,
                           ),
                           child: const Text(
-                            '5 Soru Çöz',
+                            '5 Soru Dalışı',
                             style: TextStyle(
                                 fontSize: 12, fontWeight: FontWeight.w900),
                           ),
@@ -729,9 +774,10 @@ class _MainShellState extends State<MainShell> {
                   Expanded(
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
-                        backgroundColor: Colors.white.withAlpha(235),
-                        foregroundColor: const Color(0xFF0C4A6E),
-                        side: const BorderSide(color: Color(0xFF0284C7)),
+                        backgroundColor: const Color(0xFF0C3547).withAlpha(220),
+                        foregroundColor: const Color(0xFFE0F2FE),
+                        side: BorderSide(
+                            color: const Color(0xFF38BDF8).withAlpha(150)),
                       ),
                       icon: const Text('🧠'),
                       label: const Text(
@@ -754,13 +800,14 @@ class _MainShellState extends State<MainShell> {
                   Expanded(
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
-                        backgroundColor: Colors.white.withAlpha(235),
-                        foregroundColor: const Color(0xFF065F46),
-                        side: const BorderSide(color: Color(0xFF059669)),
+                        backgroundColor: const Color(0xFF093B3A).withAlpha(220),
+                        foregroundColor: const Color(0xFFCCFBF1),
+                        side: BorderSide(
+                            color: const Color(0xFF2DD4BF).withAlpha(150)),
                       ),
-                      icon: const Text('🗺️'),
+                      icon: const Text('🪸'),
                       label: const Text(
-                        'Labirent',
+                        'Resif Labirenti',
                         style: TextStyle(
                             fontSize: 12, fontWeight: FontWeight.w900),
                       ),
@@ -815,68 +862,93 @@ class _MainShellState extends State<MainShell> {
     ];
 
     return Scaffold(
-      body: SafeArea(child: pages[_tab]),
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    Color(0xFF051826),
+                    Color(0xFF0A2E44),
+                    Color(0xFF071E2E),
+                  ],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                ),
+              ),
+            ),
+          ),
+          SafeArea(child: pages[_tab]),
+        ],
+      ),
       bottomNavigationBar: Container(
         margin: const EdgeInsets.fromLTRB(10, 0, 10, 8),
         decoration: BoxDecoration(
-          color: const Color(0xFFFFFBF2),
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: const Color(0xFFE6D5B8), width: 2),
+          gradient: const LinearGradient(
+            colors: [Color(0xFF0E3B52), Color(0xFF092536)],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(
+            color: const Color(0xFF67E8F9).withAlpha(110),
+            width: 1.5,
+          ),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF7F4F24).withAlpha(35),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
+              color: Colors.black.withAlpha(110),
+              blurRadius: 14,
+              offset: const Offset(0, 5),
             ),
           ],
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(23),
           child: NavigationBar(
-            height: 60,
-            backgroundColor: const Color(0xFFFFFBF2),
-            indicatorColor: const Color(0xFFFDE68A),
+            height: 62,
+            backgroundColor: Colors.transparent,
+            indicatorColor: const Color(0xFF22D3EE).withAlpha(55),
             selectedIndex: _tab,
             onDestinationSelected: (i) => setState(() => _tab = i),
             destinations: [
               const NavigationDestination(
-                icon: Icon(Icons.explore_rounded, color: Color(0xFF7F4F24)),
+                icon: Icon(Icons.waves_rounded, color: Color(0xFF7DD3FC)),
                 selectedIcon:
-                    Icon(Icons.explore_rounded, color: Color(0xFF2D6A4F)),
-                label: 'Ana Sayfa',
+                    Icon(Icons.waves_rounded, color: Color(0xFFFDE68A)),
+                label: 'Dalış',
               ),
               const NavigationDestination(
-                icon: Icon(Icons.map_rounded, color: Color(0xFF7F4F24)),
+                icon: Icon(Icons.scuba_diving_rounded, color: Color(0xFF7DD3FC)),
                 selectedIcon:
-                    Icon(Icons.map_rounded, color: Color(0xFF0284C7)),
-                label: 'Harita',
+                    Icon(Icons.scuba_diving_rounded, color: Color(0xFFFDE68A)),
+                label: 'Resif',
               ),
               NavigationDestination(
                 icon: Badge(
                   isLabelVisible: _mistakes.isNotEmpty,
                   label: Text('${_mistakes.length}'),
                   child: const Icon(Icons.menu_book_rounded,
-                      color: Color(0xFF7F4F24)),
+                      color: Color(0xFF7DD3FC)),
                 ),
                 selectedIcon: Badge(
                   isLabelVisible: _mistakes.isNotEmpty,
                   label: Text('${_mistakes.length}'),
                   child: const Icon(Icons.menu_book_rounded,
-                      color: Color(0xFF2D6A4F)),
+                      color: Color(0xFFFDE68A)),
                 ),
                 label: 'Hatalar',
               ),
               const NavigationDestination(
-                icon:
-                    Icon(Icons.emoji_events_rounded, color: Color(0xFF7F4F24)),
-                selectedIcon:
-                    Icon(Icons.emoji_events_rounded, color: Color(0xFFD97706)),
-                label: 'Rozetler',
+                icon: Icon(Icons.auto_awesome_rounded, color: Color(0xFF7DD3FC)),
+                selectedIcon: Icon(Icons.auto_awesome_rounded,
+                    color: Color(0xFFFDE68A)),
+                label: 'İnciler',
               ),
               const NavigationDestination(
-                icon: Icon(Icons.insights_rounded, color: Color(0xFF7F4F24)),
+                icon: Icon(Icons.insights_rounded, color: Color(0xFF7DD3FC)),
                 selectedIcon:
-                    Icon(Icons.insights_rounded, color: Color(0xFF2D6A4F)),
+                    Icon(Icons.insights_rounded, color: Color(0xFFFDE68A)),
                 label: 'Veli',
               ),
             ],
@@ -896,142 +968,161 @@ class _MainShellState extends State<MainShell> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 18),
       children: [
+        // ÜST SUALTI BANNER
         ClipRRect(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(26),
           child: Container(
-            padding: const EdgeInsets.all(13),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [
-                  Color(0xFF2D6A4F),
-                  Color(0xFF40916C),
-                  Color(0xFF52B788),
-                ],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              border: const Border(
-                bottom: BorderSide(color: Color(0xFF1B4332), width: 4),
+              borderRadius: BorderRadius.circular(26),
+              border: Border.all(
+                color: const Color(0xFF67E8F9).withAlpha(120),
+                width: 1.5,
               ),
             ),
             child: Stack(
               children: [
-                _uiBgImage(_bannerAsset),
-                Column(
-                  children: [
-                    Row(
-                      children: [
-                        _topPill('⭐ $_stars', const Color(0xFFFEF3C7),
-                            const Color(0xFFB45309)),
-                        const SizedBox(width: 6),
-                        _topPill('🔥 $streak Gün', const Color(0xFFFFEDD5),
-                            const Color(0xFFC2410C)),
-                        const Spacer(),
-                        _topPill('🏆 Sv. $explorerLevel', const Color(0xFFDCFCE7),
-                            const Color(0xFF15803D)),
-                        const SizedBox(width: 4),
-                        InkWell(
-                          onTap: () {
-                            setState(() => _soundEnabled = !_soundEnabled);
-                            _saveData();
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.all(5),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withAlpha(55),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              _soundEnabled
-                                  ? Icons.volume_up_rounded
-                                  : Icons.volume_off_rounded,
-                              color: Colors.white,
-                              size: 17,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        GestureDetector(
-                          onTap: _openShop,
-                          child: AvatarBadge(
-                            avatarId: _selectedAvatar,
-                            hatId: _selectedHat,
-                            glassesId: _selectedGlasses,
-                            frameId: _selectedFrame,
-                            size: 62,
-                          ),
-                        ),
-                        const SizedBox(width: 11),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                '🧭 BİLSEM Kaşifi',
-                                style: TextStyle(
-                                  color: Color(0xFFFFF8E7),
-                                  fontSize: 19,
-                                  fontWeight: FontWeight.w900,
-                                ),
+                _oceanBackdrop(
+                  assetPath: _bannerAsset,
+                  gradientColors: [
+                    const Color(0xFF0B4F6C).withAlpha(235),
+                    const Color(0xFF0E7490).withAlpha(215),
+                    const Color(0xFF062C43).withAlpha(240),
+                  ],
+                  seed: 11,
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          _pearlPill('🫧 $_stars İnci', const Color(0xFFF0F9FF),
+                              const Color(0xFF075985)),
+                          const SizedBox(width: 6),
+                          _pearlPill('🔥 $streak Gün', const Color(0xFFFFFBEB),
+                              const Color(0xFFB45309)),
+                          const Spacer(),
+                          _pearlPill('🦪 Sv. $explorerLevel',
+                              const Color(0xFFCCFBF1), const Color(0xFF0F766E)),
+                          const SizedBox(width: 5),
+                          InkWell(
+                            onTap: () {
+                              setState(() => _soundEnabled = !_soundEnabled);
+                              _saveData();
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withAlpha(28),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                    color: Colors.white.withAlpha(60)),
                               ),
-                              const SizedBox(height: 3),
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    'Seviye $explorerLevel Kaşif',
-                                    style: const TextStyle(
-                                      color: Color(0xFFD8F3DC),
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                  Text(
-                                    '${_totalCorrect % 25}/25 Doğru',
-                                    style: const TextStyle(
-                                      color: Color(0xFFFEF08A),
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w900,
-                                    ),
+                              child: Icon(
+                                _soundEnabled
+                                    ? Icons.volume_up_rounded
+                                    : Icons.volume_off_rounded,
+                                color: Colors.white,
+                                size: 17,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 11),
+                      Row(
+                        children: [
+                          GestureDetector(
+                            onTap: _openShop,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: const Color(0xFF67E8F9).withAlpha(70),
+                                    blurRadius: 12,
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 4),
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
-                                child: LinearProgressIndicator(
-                                  value: levelProgress,
-                                  minHeight: 8,
-                                  backgroundColor: const Color(0xFF1B4332),
-                                  valueColor: const AlwaysStoppedAnimation(
-                                      Color(0xFFFACC15)),
-                                ),
+                              child: AvatarBadge(
+                                avatarId: _selectedAvatar,
+                                hatId: _selectedHat,
+                                glassesId: _selectedGlasses,
+                                frameId: _selectedFrame,
+                                size: 62,
                               ),
-                            ],
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ],
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  '🦪 Bilsem İncisi',
+                                  style: TextStyle(
+                                    color: Color(0xFFF8FAFC),
+                                    fontSize: 19.5,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 0.2,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      'Derinlik Seviyesi $explorerLevel',
+                                      style: const TextStyle(
+                                        color: Color(0xFFBAE6FD),
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    Text(
+                                      '${_totalCorrect % 25}/25 İnci',
+                                      style: const TextStyle(
+                                        color: Color(0xFFFDE68A),
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 5),
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: LinearProgressIndicator(
+                                    value: levelProgress,
+                                    minHeight: 8,
+                                    backgroundColor:
+                                        Colors.black.withAlpha(75),
+                                    valueColor: const AlwaysStoppedAnimation(
+                                        Color(0xFFFDE68A)),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
         ),
         const SizedBox(height: 10),
+
+        // SINIF SEÇİCİ (OKYANUS KAPSÜLÜ)
         Container(
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
-            color: const Color(0xFF6F4518),
-            borderRadius: BorderRadius.circular(16),
-            border: const Border(
-              bottom: BorderSide(color: Color(0xFF4A2C0F), width: 3),
-            ),
+            color: const Color(0xFF0B2C40),
+            borderRadius: BorderRadius.circular(17),
+            border: Border.all(color: const Color(0xFF38BDF8).withAlpha(80)),
           ),
           child: Row(
             children: [1, 2, 3].map((g) {
@@ -1046,17 +1137,20 @@ class _MainShellState extends State<MainShell> {
                     duration: const Duration(milliseconds: 160),
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     decoration: BoxDecoration(
-                      color:
-                          active ? const Color(0xFFF59E0B) : Colors.transparent,
-                      borderRadius: BorderRadius.circular(12),
+                      gradient: active
+                          ? const LinearGradient(
+                              colors: [Color(0xFF22D3EE), Color(0xFF0284C7)],
+                            )
+                          : null,
+                      borderRadius: BorderRadius.circular(13),
                     ),
                     alignment: Alignment.center,
                     child: Text(
                       '$g. Sınıf',
                       style: TextStyle(
                         color: active
-                            ? const Color(0xFF451A03)
-                            : const Color(0xFFEDE0D4),
+                            ? const Color(0xFF041C2C)
+                            : const Color(0xFF94A3B8),
                         fontWeight: FontWeight.w900,
                         fontSize: 13,
                       ),
@@ -1068,101 +1162,128 @@ class _MainShellState extends State<MainShell> {
           ),
         ),
         const SizedBox(height: 10),
+
+        // GÜNLÜK İNCİ KARMASI KARTI
         ClipRRect(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(22),
           child: Container(
-            padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: const Color(0xFFFFF4DC),
-              border: Border.all(color: const Color(0xFFD4A373), width: 2),
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(
+                color: const Color(0xFFFDE68A).withAlpha(135),
+                width: 1.5,
+              ),
             ),
             child: Stack(
               children: [
-                _uiBgImage(_dailyKarmaAsset),
-                Row(
-                  children: [
-                    GestureDetector(
-                      onTap: () => setState(() => _tab = 1),
-                      child: Container(
-                        width: 50,
-                        height: 50,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFDE68A),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                              color: const Color(0xFFF59E0B), width: 2),
-                        ),
-                        alignment: Alignment.center,
-                        child: const Text('🗺️', style: TextStyle(fontSize: 26)),
-                      ),
-                    ),
-                    const SizedBox(width: 11),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'GÜNLÜK KARMA',
-                            style: TextStyle(
-                              color: Color(0xFF7F4F24),
-                              fontSize: 14,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                          Text(
-                            '$_grade. Sınıf • 9 Soruluk Hazine Görevi',
-                            style: const TextStyle(
-                              color: Color(0xFF9C6644),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    GestureDetector(
-                      onTap: () => _startQuiz(
-                        title: 'Günlük Karma ($_grade. Sınıf)',
-                        count: 9,
-                      ),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 13, vertical: 9),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFEF4444),
-                          borderRadius: BorderRadius.circular(13),
-                          border: const Border(
-                            bottom:
-                                BorderSide(color: Color(0xFFB91C1C), width: 3),
-                          ),
-                        ),
-                        child: const Text(
-                          'Başla! 🚀',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                    ),
+                _oceanBackdrop(
+                  assetPath: _pearlKarmaAsset,
+                  gradientColors: [
+                    const Color(0xFF134E6F).withAlpha(235),
+                    const Color(0xFF0F766E).withAlpha(210),
                   ],
+                  seed: 29,
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(13),
+                  child: Row(
+                    children: [
+                      GestureDetector(
+                        onTap: () => setState(() => _tab = 1),
+                        child: Container(
+                          width: 52,
+                          height: 52,
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFFF8FAFC), Color(0xFFBAE6FD)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFF67E8F9).withAlpha(85),
+                                blurRadius: 10,
+                              ),
+                            ],
+                          ),
+                          alignment: Alignment.center,
+                          child:
+                              const Text('🦪', style: TextStyle(fontSize: 27)),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'GÜNLÜK İNCİ KARMASI',
+                              style: TextStyle(
+                                color: Color(0xFFFDE68A),
+                                fontSize: 14,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                            Text(
+                              '$_grade. Sınıf • 9 Soruluk Resif Dalışı',
+                              style: const TextStyle(
+                                color: Color(0xFFE0F2FE),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      GestureDetector(
+                        onTap: () => _startQuiz(
+                          title: 'Günlük İnci Karması ($_grade. Sınıf)',
+                          count: 9,
+                        ),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 10),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF38BDF8), Color(0xFF0284C7)],
+                            ),
+                            borderRadius: BorderRadius.circular(14),
+                            border: const Border(
+                              bottom: BorderSide(
+                                  color: Color(0xFF0369A1), width: 3.5),
+                            ),
+                          ),
+                          child: const Text(
+                            'Dal! 🫧',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
         ),
         const SizedBox(height: 10),
+
+        // 3'LÜ AKSİYON ŞERİDİ
         Row(
           children: [
             Expanded(
-              child: _tactileActionCard(
-                icon: '📝',
+              child: _deepActionCard(
+                icon: '🐚',
                 title: 'Deneme\nSınavı',
                 subtitle: '15 Soru',
-                topColor: const Color(0xFF8B5CF6),
-                bottomColor: const Color(0xFF5B21B6),
+                topColor: const Color(0xFF0284C7),
+                bottomColor: const Color(0xFF075985),
                 onTap: () => _startQuiz(
                   title: 'Gerçek Deneme Sınavı',
                   count: 15,
@@ -1172,47 +1293,50 @@ class _MainShellState extends State<MainShell> {
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: _tactileActionCard(
+              child: _deepActionCard(
                 icon: gameUnlocked ? '⛏️' : '🔒',
-                title: 'Blok\nMadeni',
+                title: 'Derinlik\nMadeni',
                 subtitle: gameUnlocked
                     ? 'AÇIK • 10dk'
                     : '$_cycleSolved/$_gameRequiredQuestions Soru',
                 topColor: gameUnlocked
-                    ? const Color(0xFF0EA5E9)
-                    : const Color(0xFF64748B),
-                bottomColor: gameUnlocked
-                    ? const Color(0xFF0369A1)
+                    ? const Color(0xFF0D9488)
                     : const Color(0xFF334155),
+                bottomColor: gameUnlocked
+                    ? const Color(0xFF115E59)
+                    : const Color(0xFF1E293B),
                 onTap: _openMiningGame,
               ),
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: _tactileActionCard(
-                icon: '🛍️',
-                title: 'Avatar\nPazarı',
-                subtitle: '⭐ $_stars',
-                topColor: const Color(0xFFF59E0B),
-                bottomColor: const Color(0xFFB45309),
+              child: _deepActionCard(
+                icon: '🫧',
+                title: 'İnci\nPazarı',
+                subtitle: '$_stars İnci',
+                topColor: const Color(0xFFD97706),
+                bottomColor: const Color(0xFF92400E),
                 onTap: _openShop,
               ),
             ),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 15),
+
         const Center(
           child: Text(
-            '✨ 15 BİLSEM MACERASI ✨',
+            '✨ 15 RESİF MACERASI ✨',
             style: TextStyle(
-              color: Color(0xFF582F0E),
+              color: Color(0xFFBAE6FD),
               fontSize: 15,
               fontWeight: FontWeight.w900,
-              letterSpacing: 0.5,
+              letterSpacing: 0.7,
             ),
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 9),
+
+        // 15 KATEGORİ KARTI
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -1221,14 +1345,14 @@ class _MainShellState extends State<MainShell> {
             crossAxisCount: isWide ? 3 : 2,
             crossAxisSpacing: 9,
             mainAxisSpacing: 9,
-            childAspectRatio: isWide ? 1.25 : 1.05,
+            childAspectRatio: isWide ? 1.25 : 1.06,
           ),
           itemBuilder: (_, i) {
             final cat = QuestionCategory.values[i];
             final solved = _solvedCount(cat);
             final prog = (solved / 1000).clamp(0.04, 1.0);
             final baseColor = cat.accentColor;
-            final darkBorder = Color.lerp(baseColor, Colors.black, 0.32)!;
+            final deepBorder = Color.lerp(baseColor, Colors.black, 0.35)!;
 
             return GestureDetector(
               onTap: () => _startQuiz(
@@ -1241,16 +1365,24 @@ class _MainShellState extends State<MainShell> {
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: [
-                      Color.lerp(baseColor, Colors.white, 0.12)!,
-                      baseColor,
+                      Color.lerp(baseColor, const Color(0xFF061B2B), 0.25)!,
+                      Color.lerp(baseColor, const Color(0xFF04131E), 0.45)!,
                     ],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border(
-                    bottom: BorderSide(color: darkBorder, width: 4),
+                  borderRadius: BorderRadius.circular(21),
+                  border: Border.all(
+                    color: Colors.white.withAlpha(45),
+                    width: 1,
                   ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: deepBorder.withAlpha(110),
+                      blurRadius: 8,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1264,7 +1396,7 @@ class _MainShellState extends State<MainShell> {
                           height: 36,
                           decoration: BoxDecoration(
                             color: Colors.white.withAlpha(235),
-                            borderRadius: BorderRadius.circular(11),
+                            borderRadius: BorderRadius.circular(12),
                           ),
                           alignment: Alignment.center,
                           child: _catIcon(cat),
@@ -1273,7 +1405,7 @@ class _MainShellState extends State<MainShell> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 7, vertical: 2),
                           decoration: BoxDecoration(
-                            color: Colors.black.withAlpha(55),
+                            color: Colors.black.withAlpha(85),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
@@ -1281,7 +1413,7 @@ class _MainShellState extends State<MainShell> {
                             style: const TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w900,
-                              color: Colors.white,
+                              color: Color(0xFFE0F2FE),
                             ),
                           ),
                         ),
@@ -1305,9 +1437,9 @@ class _MainShellState extends State<MainShell> {
                           child: LinearProgressIndicator(
                             value: prog,
                             minHeight: 6,
-                            backgroundColor: Colors.black.withAlpha(55),
+                            backgroundColor: Colors.black.withAlpha(90),
                             valueColor: const AlwaysStoppedAnimation(
-                                Color(0xFFFEF08A)),
+                                Color(0xFFFDE68A)),
                           ),
                         ),
                         const SizedBox(height: 5),
@@ -1317,8 +1449,8 @@ class _MainShellState extends State<MainShell> {
                             style: FilledButton.styleFrom(
                               padding:
                                   const EdgeInsets.symmetric(horizontal: 9),
-                              backgroundColor: Colors.white.withAlpha(230),
-                              foregroundColor: darkBorder,
+                              backgroundColor: Colors.white.withAlpha(220),
+                              foregroundColor: const Color(0xFF062C43),
                             ),
                             onPressed: () {
                               Navigator.push(
@@ -1336,7 +1468,7 @@ class _MainShellState extends State<MainShell> {
                               );
                             },
                             child: const Text(
-                              '📖 Konu',
+                              '📖 Rehber',
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w900,
@@ -1356,7 +1488,7 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  Widget _topPill(String text, Color bg, Color fg) {
+  Widget _pearlPill(String text, Color bg, Color fg) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
@@ -1374,7 +1506,7 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  Widget _tactileActionCard({
+  Widget _deepActionCard({
     required String icon,
     required String title,
     required String subtitle,
@@ -1388,11 +1520,20 @@ class _MainShellState extends State<MainShell> {
         height: 98,
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 9),
         decoration: BoxDecoration(
-          color: topColor,
-          borderRadius: BorderRadius.circular(18),
-          border: Border(
-            bottom: BorderSide(color: bottomColor, width: 4),
+          gradient: LinearGradient(
+            colors: [topColor, bottomColor],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
           ),
+          borderRadius: BorderRadius.circular(19),
+          border: Border.all(color: Colors.white.withAlpha(55)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withAlpha(85),
+              blurRadius: 8,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1411,7 +1552,7 @@ class _MainShellState extends State<MainShell> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                color: Colors.black.withAlpha(55),
+                color: Colors.black.withAlpha(80),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
@@ -1419,7 +1560,7 @@ class _MainShellState extends State<MainShell> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  color: Color(0xFFFEF08A),
+                  color: Color(0xFFFDE68A),
                   fontSize: 10,
                   fontWeight: FontWeight.w900,
                 ),
@@ -1444,12 +1585,18 @@ class _MainShellState extends State<MainShell> {
                 child: Image.asset('icon.png', width: 90, height: 90),
               ),
               const SizedBox(height: 14),
-              const Text('Hata Defterin Tertemiz! 🎉',
-                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+              const Text(
+                'Resif Defterin Tertemiz! 🫧',
+                style: TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white),
+              ),
               const SizedBox(height: 6),
               const Text(
                 'Yanlış yaptığın sorular burada toplanır; adım adım çözümüne bakıp tekrar çözebilirsin.',
                 textAlign: TextAlign.center,
+                style: TextStyle(color: Color(0xFFBAE6FD)),
               ),
             ],
           ),
@@ -1463,9 +1610,13 @@ class _MainShellState extends State<MainShell> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Hata Defteri (${_mistakes.length})',
-                style:
-                    const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+            Text(
+              'Hata Defteri (${_mistakes.length})',
+              style: const TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w900,
+                  color: Colors.white),
+            ),
             FilledButton.tonal(
               onPressed: () {
                 _activeTestTitle = 'Hata Defteri Tekrarı';
@@ -1501,7 +1652,7 @@ class _MainShellState extends State<MainShell> {
             questionId: m.questionId,
           );
           return Card(
-            color: Colors.white,
+            color: const Color(0xFF0E354B),
             margin: const EdgeInsets.only(bottom: 10),
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
@@ -1510,9 +1661,15 @@ class _MainShellState extends State<MainShell> {
                 backgroundColor: cat.bgColor,
                 child: _catIcon(cat),
               ),
-              title: Text('${cat.title} • ${m.grade}. Sınıf',
-                  style: const TextStyle(fontWeight: FontWeight.w800)),
-              subtitle: Text(QuestionEngine.levelTag(q.level)),
+              title: Text(
+                '${cat.title} • ${m.grade}. Sınıf',
+                style: const TextStyle(
+                    fontWeight: FontWeight.w800, color: Colors.white),
+              ),
+              subtitle: Text(
+                QuestionEngine.levelTag(q.level),
+                style: const TextStyle(color: Color(0xFFBAE6FD)),
+              ),
               trailing: TextButton(
                 onPressed: () {
                   Navigator.push(
@@ -1525,8 +1682,11 @@ class _MainShellState extends State<MainShell> {
                     ),
                   );
                 },
-                child: const Text('Çözüm →',
-                    style: TextStyle(fontWeight: FontWeight.w900)),
+                child: const Text(
+                  'Çözüm →',
+                  style: TextStyle(
+                      fontWeight: FontWeight.w900, color: Color(0xFFFDE68A)),
+                ),
               ),
             ),
           );
@@ -1537,31 +1697,34 @@ class _MainShellState extends State<MainShell> {
 
   Widget _buildBadges() {
     final badges = [
-      ('🌱 İlk Adım', 'İlk 10 soruyu çöz', _totalAnswered >= 10),
-      ('⭐ Yıldız Avcısı', '500 Yıldıza ulaş', _stars >= 500),
+      ('🫧 İlk Dalış', 'İlk 10 soruyu çöz', _totalAnswered >= 10),
+      ('🦪 İnci Avcısı', '500 İnciye ulaş', _stars >= 500),
       (
-        '🧩 Matris Ustası',
+        '🧩 Mercan Ustası',
         '20 Matris sorusu çöz',
         _solvedCount(QuestionCategory.matrix) >= 20
       ),
       (
-        '🧊 Küp Kaşifi',
+        '🧊 Batık Küp Kaşifi',
         '20 Küp Sayma sorusu çöz',
         _solvedCount(QuestionCategory.cubeCounting) >= 20
       ),
       (
-        '🔐 Şifre Kırıcı',
+        '🔐 Derin Şifreci',
         '15 Şifreleme sorusu çöz',
         _solvedCount(QuestionCategory.cipher) >= 15
       ),
-      ('👑 BİLSEM Efsanesi', '100 doğru cevaba ulaş', _totalCorrect >= 100),
+      ('👑 Bilsem İncisi', '100 doğru cevaba ulaş', _totalCorrect >= 100),
     ];
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Text('🏆 Kazanılan Rozetler',
-            style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+        const Text(
+          '🦪 İnci Koleksiyonu',
+          style: TextStyle(
+              fontSize: 19, fontWeight: FontWeight.w900, color: Colors.white),
+        ),
         const SizedBox(height: 12),
         ...badges.map((b) {
           final unlocked = b.$3;
@@ -1569,18 +1732,22 @@ class _MainShellState extends State<MainShell> {
             margin: const EdgeInsets.only(bottom: 10),
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: unlocked ? Colors.white : const Color(0xFFEDE8DF),
+              color: unlocked
+                  ? const Color(0xFF0F3B52)
+                  : const Color(0xFF081D2B),
               borderRadius: BorderRadius.circular(18),
               border: Border.all(
-                color: unlocked ? const Color(0xFFF59E0B) : Colors.transparent,
-                width: 2,
+                color: unlocked
+                    ? const Color(0xFFFDE68A)
+                    : Colors.white.withAlpha(25),
+                width: unlocked ? 1.8 : 1,
               ),
             ),
             child: Row(
               children: [
                 Icon(
                   unlocked ? Icons.verified_rounded : Icons.lock_rounded,
-                  color: unlocked ? const Color(0xFFF59E0B) : Colors.grey,
+                  color: unlocked ? const Color(0xFFFDE68A) : Colors.white38,
                   size: 30,
                 ),
                 const SizedBox(width: 12),
@@ -1588,12 +1755,18 @@ class _MainShellState extends State<MainShell> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(b.$1,
-                          style: const TextStyle(
-                              fontSize: 15, fontWeight: FontWeight.w900)),
-                      Text(b.$2,
-                          style: const TextStyle(
-                              fontSize: 12, color: Colors.black54)),
+                      Text(
+                        b.$1,
+                        style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w900,
+                            color: Colors.white),
+                      ),
+                      Text(
+                        b.$2,
+                        style: const TextStyle(
+                            fontSize: 12, color: Color(0xFFBAE6FD)),
+                      ),
                     ],
                   ),
                 ),
@@ -1601,7 +1774,8 @@ class _MainShellState extends State<MainShell> {
                   unlocked ? 'AÇIK' : 'KİLİTLİ',
                   style: TextStyle(
                     fontWeight: FontWeight.w900,
-                    color: unlocked ? const Color(0xFF16A34A) : Colors.grey,
+                    color:
+                        unlocked ? const Color(0xFF34D399) : Colors.white38,
                   ),
                 ),
               ],
@@ -1643,8 +1817,11 @@ class _MainShellState extends State<MainShell> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Text('Veli Takip Paneli',
-            style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+        const Text(
+          'Veli Takip Paneli',
+          style: TextStyle(
+              fontSize: 19, fontWeight: FontWeight.w900, color: Colors.white),
+        ),
         const SizedBox(height: 12),
         Row(
           children: [
@@ -1656,20 +1833,17 @@ class _MainShellState extends State<MainShell> {
           ],
         ),
         const SizedBox(height: 14),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-                color: const Color(0xFF2D6A4F).withAlpha(80), width: 1.5),
-          ),
+        _panelCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('🧠 5 Bilişsel Eksen ($_grade. Sınıf)',
-                  style: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.w900)),
+              Text(
+                '🧠 5 Bilişsel Eksen ($_grade. Sınıf)',
+                style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white),
+              ),
               const SizedBox(height: 4),
               Text(
                 focusAxes.isEmpty
@@ -1678,7 +1852,7 @@ class _MainShellState extends State<MainShell> {
                 style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w800,
-                  color: Color(0xFFB45309),
+                  color: Color(0xFFFDE68A),
                 ),
               ),
               const SizedBox(height: 12),
@@ -1694,25 +1868,33 @@ class _MainShellState extends State<MainShell> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(a.$1,
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.w800, fontSize: 13)),
+                          Text(
+                            a.$1,
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
+                                color: Colors.white),
+                          ),
                           Text(
                             aTot == 0 ? 'Veri yok' : '%$aAcc ($aTot soru)',
                             style: const TextStyle(
-                                fontSize: 12, fontWeight: FontWeight.w700),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFFBAE6FD)),
                           ),
                         ],
                       ),
-                      Text(a.$2,
-                          style: const TextStyle(
-                              fontSize: 11, color: Colors.black54)),
+                      Text(
+                        a.$2,
+                        style: const TextStyle(
+                            fontSize: 11, color: Color(0xFF94A3B8)),
+                      ),
                       const SizedBox(height: 4),
                       LinearProgressIndicator(
                         value: aTot == 0 ? 0.03 : (aAcc / 100).clamp(0.05, 1.0),
                         minHeight: 7,
                         borderRadius: BorderRadius.circular(6),
-                        backgroundColor: Colors.grey.shade200,
+                        backgroundColor: Colors.black.withAlpha(80),
                         valueColor: AlwaysStoppedAnimation(a.$4),
                       ),
                     ],
@@ -1723,28 +1905,25 @@ class _MainShellState extends State<MainShell> {
           ),
         ),
         const SizedBox(height: 14),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-                color: const Color(0xFF2D6A4F).withAlpha(80), width: 1.5),
-          ),
+        _panelCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('📅 Bugünün Raporu',
-                      style:
-                          TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+                  const Text(
+                    '📅 Bugünün Raporu',
+                    style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white),
+                  ),
                   Container(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFDCFCE7),
+                      color: const Color(0xFF34D399).withAlpha(40),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(
@@ -1752,7 +1931,7 @@ class _MainShellState extends State<MainShell> {
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w900,
-                        color: Color(0xFF15803D),
+                        color: Color(0xFF6EE7B7),
                       ),
                     ),
                   ),
@@ -1762,13 +1941,15 @@ class _MainShellState extends State<MainShell> {
               if (todayTotal == 0)
                 const Text(
                   'Bugün henüz soru çözülmedi.',
-                  style: TextStyle(fontSize: 13, color: Colors.black54),
+                  style: TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
                 )
               else ...[
                 Text(
                   '✅ $todayCorrect Doğru   •   ❌ ${todayTotal - todayCorrect} Yanlış',
                   style: const TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w800),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white),
                 ),
                 const SizedBox(height: 10),
                 ...todayTests.entries.map((e) => Padding(
@@ -1781,7 +1962,9 @@ class _MainShellState extends State<MainShell> {
                               '• ${e.key}',
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                  fontSize: 13, fontWeight: FontWeight.w700),
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFFE0F2FE)),
                             ),
                           ),
                           Text(
@@ -1789,7 +1972,7 @@ class _MainShellState extends State<MainShell> {
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w900,
-                              color: Color(0xFF2D6A4F),
+                              color: Color(0xFF67E8F9),
                             ),
                           ),
                         ],
@@ -1800,22 +1983,22 @@ class _MainShellState extends State<MainShell> {
           ),
         ),
         const SizedBox(height: 14),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-          ),
+        _panelCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('📈 Gün Gün Karşılaştırma',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+              const Text(
+                '📈 Gün Gün Karşılaştırma',
+                style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white),
+              ),
               const SizedBox(height: 10),
               if (sortedDays.isEmpty)
                 const Text(
                   'Günlük kayıtlar soru çözüldükçe burada karşılaştırmalı olarak görünecek.',
-                  style: TextStyle(fontSize: 13, color: Colors.black54),
+                  style: TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
                 )
               else
                 ...List.generate(
@@ -1828,7 +2011,7 @@ class _MainShellState extends State<MainShell> {
                     final dAcc = dTot == 0 ? 0 : ((dCor / dTot) * 100).round();
 
                     String diffText = '';
-                    Color diffColor = Colors.black45;
+                    Color diffColor = const Color(0xFF94A3B8);
                     if (idx + 1 < sortedDays.length) {
                       final prevLog = _dailyLogs[sortedDays[idx + 1]]!;
                       final pTot = prevLog['total'] as int? ?? 0;
@@ -1838,10 +2021,10 @@ class _MainShellState extends State<MainShell> {
                       final diff = dAcc - pAcc;
                       if (diff > 0) {
                         diffText = '▲ +%$diff';
-                        diffColor = const Color(0xFF16A34A);
+                        diffColor = const Color(0xFF34D399);
                       } else if (diff < 0) {
                         diffText = '▼ %$diff';
-                        diffColor = const Color(0xFFEF4444);
+                        diffColor = const Color(0xFFF87171);
                       } else {
                         diffText = '● Aynı';
                       }
@@ -1857,7 +2040,9 @@ class _MainShellState extends State<MainShell> {
                               Text(
                                 _formatDateLabel(dKey),
                                 style: const TextStyle(
-                                    fontWeight: FontWeight.w800, fontSize: 13),
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 13,
+                                    color: Colors.white),
                               ),
                               Row(
                                 children: [
@@ -1865,7 +2050,8 @@ class _MainShellState extends State<MainShell> {
                                     '$dTot soru • %$dAcc',
                                     style: const TextStyle(
                                         fontSize: 12,
-                                        fontWeight: FontWeight.w800),
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFFBAE6FD)),
                                   ),
                                   if (diffText.isNotEmpty) ...[
                                     const SizedBox(width: 8),
@@ -1887,9 +2073,9 @@ class _MainShellState extends State<MainShell> {
                             value: (dAcc / 100).clamp(0.05, 1.0),
                             minHeight: 7,
                             borderRadius: BorderRadius.circular(6),
-                            backgroundColor: Colors.grey.shade200,
+                            backgroundColor: Colors.black.withAlpha(80),
                             valueColor: const AlwaysStoppedAnimation(
-                                Color(0xFF2D6A4F)),
+                                Color(0xFF22D3EE)),
                           ),
                         ],
                       ),
@@ -1900,18 +2086,17 @@ class _MainShellState extends State<MainShell> {
           ),
         ),
         const SizedBox(height: 14),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-          ),
+        _panelCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('$_grade. Sınıf Konu Analizi',
-                  style: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.w900)),
+              Text(
+                '$_grade. Sınıf Konu Analizi',
+                style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white),
+              ),
               const SizedBox(height: 12),
               ...QuestionCategory.values.map((cat) {
                 final a = _catAccuracy(cat);
@@ -1923,12 +2108,19 @@ class _MainShellState extends State<MainShell> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(cat.title,
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.w700)),
-                          Text('%$a ($s soru)',
-                              style: const TextStyle(
-                                  fontSize: 12, fontWeight: FontWeight.w700)),
+                          Text(
+                            cat.title,
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white),
+                          ),
+                          Text(
+                            '%$a ($s soru)',
+                            style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFFBAE6FD)),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 4),
@@ -1948,8 +2140,8 @@ class _MainShellState extends State<MainShell> {
         const SizedBox(height: 16),
         OutlinedButton.icon(
           style: OutlinedButton.styleFrom(
-            foregroundColor: const Color(0xFFFF595E),
-            side: const BorderSide(color: Color(0xFFFF595E)),
+            foregroundColor: const Color(0xFFF87171),
+            side: const BorderSide(color: Color(0xFFF87171)),
           ),
           icon: const Icon(Icons.delete_outline_rounded),
           label: const Text('Tüm İlerlemeyi Sıfırla'),
@@ -1984,22 +2176,38 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
+  Widget _panelCard({required Widget child}) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0E354B).withAlpha(225),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFF67E8F9).withAlpha(70)),
+      ),
+      child: child,
+    );
+  }
+
   Widget _statCard(String label, String val) {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: const Color(0xFF0E354B),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE6D5B8)),
+        border: Border.all(color: const Color(0xFF67E8F9).withAlpha(75)),
       ),
       child: Column(
         children: [
-          Text(val,
-              style:
-                  const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+          Text(
+            val,
+            style: const TextStyle(
+                fontSize: 18, fontWeight: FontWeight.w900, color: Colors.white),
+          ),
           const SizedBox(height: 4),
-          Text(label,
-              style: const TextStyle(fontSize: 11, color: Colors.black54)),
+          Text(
+            label,
+            style: const TextStyle(fontSize: 11, color: Color(0xFFBAE6FD)),
+          ),
         ],
       ),
     );
@@ -2041,4 +2249,33 @@ class _MainShellState extends State<MainShell> {
         return Icon(Icons.extension_rounded, color: cat.accentColor);
     }
   }
+}
+
+class _OceanBubblesPainter extends CustomPainter {
+  final int seed;
+  const _OceanBubblesPainter({required this.seed});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rng = Random(seed);
+    final bubblePaint = Paint()
+      ..color = Colors.white.withAlpha(24)
+      ..style = PaintingStyle.fill;
+    final rimPaint = Paint()
+      ..color = const Color(0xFF67E8F9).withAlpha(48)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.1;
+
+    for (int i = 0; i < 14; i++) {
+      final dx = rng.nextDouble() * size.width;
+      final dy = rng.nextDouble() * size.height;
+      final r = 2.5 + rng.nextDouble() * 8.5;
+      canvas.drawCircle(Offset(dx, dy), r, bubblePaint);
+      canvas.drawCircle(Offset(dx, dy), r, rimPaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _OceanBubblesPainter oldDelegate) =>
+      oldDelegate.seed != seed;
 }
