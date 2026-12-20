@@ -252,6 +252,68 @@ class _MainShellState extends State<MainShell> {
     return (((_catCorrect[k] ?? 0) / tot) * 100).round();
   }
 
+  List<(String, String, List<QuestionCategory>, Color)> _cognitiveAxes() {
+    return [
+      (
+        'Algı & Görsel Ayrım',
+        'Örüntü, fark ve siluet seçimi',
+        const [
+          QuestionCategory.pattern,
+          QuestionCategory.oddOneOut,
+          QuestionCategory.shadow,
+        ],
+        const Color(0xFF7B61FF),
+      ),
+      (
+        'Akıl Yürütme & İlişki',
+        'Matris, analoji, terazi ve domino',
+        const [
+          QuestionCategory.matrix,
+          QuestionCategory.analogy,
+          QuestionCategory.balanceScale,
+          QuestionCategory.domino,
+        ],
+        const Color(0xFF2D8CFF),
+      ),
+      (
+        'Uzamsal & Döndürme',
+        'Küp, üstten bakış, döndürme, simetri',
+        const [
+          QuestionCategory.cubeCounting,
+          QuestionCategory.topView,
+          QuestionCategory.rotation,
+          QuestionCategory.symmetry,
+          QuestionCategory.wholePart,
+        ],
+        const Color(0xFF0D9488),
+      ),
+      (
+        'Bellek & Dikkat',
+        'Görsel sıra ve konum hatırlama',
+        const [QuestionCategory.memory],
+        const Color(0xFF00B4D8),
+      ),
+      (
+        'Sayısal & Kodlama',
+        'Sayı dizileri ve sembol şifreleme',
+        const [QuestionCategory.numberSeries, QuestionCategory.cipher],
+        const Color(0xFF2ECC71),
+      ),
+    ];
+  }
+
+  (int accuracy, int total) _axisStats(List<QuestionCategory> cats) {
+    int correct = 0;
+    int total = 0;
+    for (final c in cats) {
+      final k = _key(_grade, c);
+      correct += _catCorrect[k] ?? 0;
+      total += _catTotal[k] ?? 0;
+    }
+    if (total == 0) return (0, 0);
+    return (((correct / total) * 100).round(), total);
+  }
+
   void _earnBonusStars(int amount) {
     setState(() => _stars += amount);
     _saveData();
@@ -1340,6 +1402,14 @@ class _MainShellState extends State<MainShell> {
         ? 0
         : ((_totalCorrect / _totalAnswered) * 100).round();
 
+    final axes = _cognitiveAxes();
+    final evaluatedAxes = axes
+        .map((a) => (axis: a, stats: _axisStats(a.$3)))
+        .where((e) => e.stats.$2 > 0)
+        .toList()
+      ..sort((a, b) => a.stats.$1.compareTo(b.stats.$1));
+    final focusAxes = evaluatedAxes.take(2).map((e) => e.axis.$1).toList();
+
     final todayKey = _todayKey();
     final todayLog = _dailyLogs[todayKey];
     final todayTotal = todayLog?['total'] as int? ?? 0;
@@ -1366,6 +1436,73 @@ class _MainShellState extends State<MainShell> {
             const SizedBox(width: 10),
             Expanded(child: _statCard('Toplam Soru', '$_totalAnswered')),
           ],
+        ),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+                color: const Color(0xFF2D6A4F).withAlpha(80), width: 1.5),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('🧠 5 Bilişsel Eksen ($_grade. Sınıf)',
+                  style: const TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 4),
+              Text(
+                focusAxes.isEmpty
+                    ? 'Odak önerisi için henüz yeterli soru çözülmedi.'
+                    : 'Öncelikli odak: ${focusAxes.join(' ve ')}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFFB45309),
+                ),
+              ),
+              const SizedBox(height: 12),
+              ...axes.map((a) {
+                final stats = _axisStats(a.$3);
+                final aAcc = stats.$1;
+                final aTot = stats.$2;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(a.$1,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w800, fontSize: 13)),
+                          Text(
+                            aTot == 0 ? 'Veri yok' : '%$aAcc ($aTot soru)',
+                            style: const TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
+                      Text(a.$2,
+                          style: const TextStyle(
+                              fontSize: 11, color: Colors.black54)),
+                      const SizedBox(height: 4),
+                      LinearProgressIndicator(
+                        value: aTot == 0 ? 0.03 : (aAcc / 100).clamp(0.05, 1.0),
+                        minHeight: 7,
+                        borderRadius: BorderRadius.circular(6),
+                        backgroundColor: Colors.grey.shade200,
+                        valueColor: AlwaysStoppedAnimation(a.$4),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+            ],
+          ),
         ),
         const SizedBox(height: 14),
         Container(
