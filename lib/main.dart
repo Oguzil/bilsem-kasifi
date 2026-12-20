@@ -7,6 +7,7 @@ import 'screens/avatar_shop_screen.dart';
 import 'screens/lesson_screen.dart';
 import 'screens/mining_game_screen.dart';
 import 'screens/quiz_screen.dart';
+import 'screens/sequence_memory_screen.dart';
 import 'screens/solution_screen.dart';
 import 'screens/treasure_map_screen.dart';
 
@@ -1121,6 +1122,56 @@ class _MainShellState extends State<MainShell> {
               ),
             ),
           ],
+        ),
+        const SizedBox(height: 10),
+        GestureDetector(
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => SequenceMemoryScreen(
+                  grade: _grade,
+                  onEarnStars: _earnBonusStars,
+                ),
+              ),
+            );
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFE0F2FE),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: const Color(0xFF0284C7), width: 2),
+            ),
+            child: const Row(
+              children: [
+                Text('🧠', style: TextStyle(fontSize: 24)),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Sıra Hafıza & Olay Sıralama',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFF0C4A6E),
+                        ),
+                      ),
+                      Text(
+                        'Kısa süreli sıra ezberleme ve mantık dizilimi',
+                        style:
+                            TextStyle(fontSize: 11, color: Color(0xFF0369A1)),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.arrow_forward_ios_rounded,
+                    size: 16, color: Color(0xFF0284C7)),
+              ],
+            ),
+          ),
         ),
         const SizedBox(height: 18),
         const Row(
